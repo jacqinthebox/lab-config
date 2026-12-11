@@ -1,0 +1,10 @@
+# Radius control plane (application abstraction) with its dashboard.
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: HelmRepository
+metadata:
+  name: radius
+  namespace: flux-system
+spec:
+  type: oci
+  interval: 1h
+  url: oci://ghcr.io/radius-project/helm-chart

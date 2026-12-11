@@ -1,0 +1,44 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - namespace.yaml
+  - helm-repository.yaml
+  - flux-source-access.yaml
+  - ../../primitives/helm-release
+patches:
+  # storageNamespace: the rad CLI looks for the Helm release in radius-system.
+  # Flux stores it in the HelmRelease's namespace (flux-system) otherwise.
+  # azureWorkloadIdentity: pods get an Entra token through the AKS workload
+  # identity webhook. The identity is registered with
+  # rad credential register azure wi.
+  - target:
+      kind: HelmRelease
+      name: placeholder
+    patch: |-
+      - op: replace
+        path: /metadata/name
+        value: radius
+      - op: replace
+        path: /spec/targetNamespace
+        value: radius-system
+      - op: replace
+        path: /spec/releaseName
+        value: radius
+      - op: add
+        path: /spec/storageNamespace
+        value: radius-system
+      - op: replace
+        path: /spec/chart/spec/chart
+        value: radius
+      - op: replace
+        path: /spec/chart/spec/version
+        value: 0.62.0
+      - op: replace
+        path: /spec/chart/spec/sourceRef/name
+        value: radius
+      - op: replace
+        path: /spec/values
+        value:
+          global:
+            azureWorkloadIdentity:
+              enabled: true

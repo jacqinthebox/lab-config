@@ -1,0 +1,11 @@
+# Layer 1: controllers and their CRDs, the same on every cluster.
+# ${CLUSTER_NAME} comes from Flux post-build substitution.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../../base/controllers/crossplane
+  - ../../../base/controllers/radius
+  - ../../../base/controllers/dapr
+labels:
+  - pairs:
+      platform.demo/cluster: ${CLUSTER_NAME}

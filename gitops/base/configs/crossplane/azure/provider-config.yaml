@@ -1,0 +1,13 @@
+# Default Azure credentials for namespaced managed resources (azure.m.upbound.io).
+# OIDCTokenFile: the provider exchanges its service account token for an Entra
+# token of the identity below (workload identity).
+apiVersion: azure.m.upbound.io/v1beta1
+kind: ClusterProviderConfig
+metadata:
+  name: default
+spec:
+  credentials:
+    source: OIDCTokenFile
+  clientID: ${CROSSPLANE_CLIENT_ID}
+  tenantID: ${AZURE_TENANT_ID}
+  subscriptionID: ${AZURE_SUBSCRIPTION_ID}

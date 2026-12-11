@@ -1,0 +1,8 @@
+# DRAFT. Layer 2 on the example cloud: only the example cloud provider.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../../../base/providers/crossplane/example-cloud
+labels:
+  - pairs:
+      platform.demo/cluster: ${CLUSTER_NAME}
