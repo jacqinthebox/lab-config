@@ -6,6 +6,7 @@ resources:
   # Disabled so the crossplane-no-usages webhook no longer blocks az aks stop.
   # Re-enable to bring Crossplane back.
   # - ../../../base/controllers/crossplane
+  - ../../../base/functions
   - ../../../base/controllers/radius
   - ../../../base/controllers/dapr
 labels:

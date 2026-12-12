@@ -1,0 +1,76 @@
+# XPostgresFlexibleServer: the cloud-neutral interface for a managed PostgreSQL
+# server. Scenario A building block; the same parameters exist as a Radius
+# recipe (Scenario B). The developer fills in intent (size, retention, network
+# placement); the composition owns SKU names, delegation and DNS.
+apiVersion: apiextensions.crossplane.io/v2
+kind: CompositeResourceDefinition
+metadata:
+  name: xpostgresflexibleservers.demo.platform
+spec:
+  group: demo.platform
+  names:
+    kind: XPostgresFlexibleServer
+    plural: xpostgresflexibleservers
+    singular: xpostgresflexibleserver
+  scope: Namespaced
+  versions:
+    - name: v1alpha1
+      served: true
+      referenceable: true
+      schema:
+        openAPIV3Schema:
+          type: object
+          properties:
+            spec:
+              type: object
+              properties:
+                location:
+                  description: Cloud location, for example westeurope.
+                  type: string
+                databaseName:
+                  description: Name of the database created on the server.
+                  type: string
+                adminGroupObjectId:
+                  description: Object ID of the Entra group that administers the server.
+                  type: string
+                adminGroupPrincipalName:
+                  description: Display name of that Entra group (the identity provider needs both).
+                  type: string
+                size:
+                  description: Preset for compute and storage.
+                  type: string
+                  enum: [small, medium, large]
+                backupRetentionDays:
+                  description: Backup retention in days.
+                  type: integer
+                  default: 10
+                zone:
+                  description: Availability zone for the primary.
+                  type: string
+                  default: "1"
+                resourceGroupName:
+                  description: Resource group that hosts the server, subnet and DNS zone.
+                  type: string
+                vnetId:
+                  description: Resource ID of the workload VNet, for the DNS zone link.
+                  type: string
+                vnetName:
+                  description: Name of the workload VNet that hosts the server subnet.
+                  type: string
+                vnetResourceGroupName:
+                  description: Resource group of the workload VNet.
+                  type: string
+                subnetCidr:
+                  description: Subnet inside the workload VNet, delegated to the database service.
+                  type: string
+              required:
+                - location
+                - databaseName
+                - adminGroupObjectId
+                - adminGroupPrincipalName
+                - size
+                - resourceGroupName
+                - vnetId
+                - vnetName
+                - vnetResourceGroupName
+                - subnetCidr

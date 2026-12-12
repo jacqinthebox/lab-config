@@ -1,0 +1,31 @@
+# Only the network family member, for the Subnet, PrivateDnsZone and
+# PrivateDnsZoneVirtualNetworkLink CRDs the bouwblokken compositions use.
+apiVersion: pkg.crossplane.io/v1
+kind: Provider
+metadata:
+  name: provider-azure-network
+spec:
+  package: ghcr.io/crossplane-contrib/provider-azure-network:v2.8.0
+  runtimeConfigRef:
+    name: provider-azure-network
+---
+apiVersion: pkg.crossplane.io/v1beta1
+kind: DeploymentRuntimeConfig
+metadata:
+  name: provider-azure-network
+spec:
+  serviceAccountTemplate:
+    metadata:
+      name: provider-azure-network
+      annotations:
+        azure.workload.identity/client-id: ${CROSSPLANE_CLIENT_ID}
+  deploymentTemplate:
+    spec:
+      selector: {}
+      template:
+        metadata:
+          labels:
+            azure.workload.identity/use: "true"
+        spec:
+          containers:
+            - name: package-runtime

@@ -1,0 +1,205 @@
+# Composition for XPostgresFlexibleServer on the contrib provider-azure family
+# (scenario A). Pipeline mode; one delegated subnet per server because Azure
+# requires a subnet dedicated to Microsoft.DBforPostgreSQL/flexibleServers, so
+# every composed name is derived deterministically from the XR name.
+apiVersion: apiextensions.crossplane.io/v1
+kind: Composition
+metadata:
+  name: xpostgresflexibleservers.demo.platform-azure
+spec:
+  compositeTypeRef:
+    apiVersion: demo.platform/v1alpha1
+    kind: XPostgresFlexibleServer
+  mode: Pipeline
+  pipeline:
+    - step: compose-azure
+      functionRef:
+        name: function-patch-and-transform
+      input:
+        apiVersion: pt.fn.crossplane.io/v1beta1
+        kind: Resources
+        resources:
+          # Delegated subnet in the workload VNet.
+          - name: subnet
+            base:
+              apiVersion: network.azure.m.upbound.io/v1beta1
+              kind: Subnet
+              spec:
+                forProvider:
+                  delegation:
+                    - name: pg
+                      serviceName: Microsoft.DBforPostgreSQL/flexibleServers
+            patches:
+              - type: FromCompositeFieldPath
+                fromFieldPath: metadata.name
+                toFieldPath: metadata.name
+                transforms:
+                  - type: string
+                    string: { fmt: "%s-pg-subnet" }
+              - type: FromCompositeFieldPath
+                fromFieldPath: spec.resourceGroupName
+                toFieldPath: spec.forProvider.resourceGroupName
+              - type: FromCompositeFieldPath
+                fromFieldPath: spec.vnetName
+                toFieldPath: spec.forProvider.virtualNetworkName
+              - type: FromCompositeFieldPath
+                fromFieldPath: spec.subnetCidr
+                toFieldPath: spec.forProvider.addressPrefix
+          # Private DNS zone for the server FQDN.
+          - name: dns-zone
+            base:
+              apiVersion: network.azure.m.upbound.io/v1beta1
+              kind: PrivateDnsZone
+              spec:
+                forProvider:
+                  name: privatelink.postgres.database.azure.com
+            patches:
+              - type: FromCompositeFieldPath
+                fromFieldPath: metadata.name
+                toFieldPath: metadata.name
+                transforms:
+                  - type: string
+                    string: { fmt: "%s-pg-zone" }
+              - type: FromCompositeFieldPath
+                fromFieldPath: spec.resourceGroupName
+                toFieldPath: spec.forProvider.resourceGroupName
+          # Link the zone to the workload VNet so the FQDN resolves inside.
+          - name: dns-zone-link
+            base:
+              apiVersion: network.azure.m.upbound.io/v1beta1
+              kind: PrivateDnsZoneVirtualNetworkLink
+              spec:
+                forProvider:
+                  privateDnsZoneName: privatelink.postgres.database.azure.com
+            patches:
+              - type: FromCompositeFieldPath
+                fromFieldPath: metadata.name
+                toFieldPath: metadata.name
+                transforms:
+                  - type: string
+                    string: { fmt: "%s-pg-link" }
+              - type: FromCompositeFieldPath
+                fromFieldPath: spec.vnetId
+                toFieldPath: spec.forProvider.virtualNetworkId
+              - type: FromCompositeFieldPath
+                fromFieldPath: spec.resourceGroupName
+                toFieldPath: spec.forProvider.resourceGroupName
+          # The server. Baseline that is not a choice: version 17, Entra ID
+          # only, no public access, auto grow.
+          - name: server
+            base:
+              apiVersion: dbforpostgresql.azure.m.upbound.io/v1beta1
+              kind: FlexibleServer
+              spec:
+                forProvider:
+                  version: "17"
+                  publicNetworkAccess: Disabled
+                  autoGrowEnabled: true
+                  authentication:
+                    activeDirectoryAuthEnabled: true
+                    passwordAuthEnabled: false
+            patches:
+              - type: FromCompositeFieldPath
+                fromFieldPath: metadata.name
+                toFieldPath: metadata.name
+                transforms:
+                  - type: string
+                    string: { fmt: "%s-pg-server" }
+              - type: FromCompositeFieldPath
+                fromFieldPath: spec.location
+                toFieldPath: spec.forProvider.location
+              - type: FromCompositeFieldPath
+                fromFieldPath: spec.resourceGroupName
+                toFieldPath: spec.forProvider.resourceGroupName
+              - type: FromCompositeFieldPath
+                fromFieldPath: spec.size
+                toFieldPath: spec.forProvider.skuName
+                transforms:
+                  - type: map
+                    map:
+                      small: B_Standard_B1ms
+                      medium: GP_Standard_D2ds_v4
+                      large: GP_Standard_D4ds_v4
+              - type: FromCompositeFieldPath
+                fromFieldPath: spec.size
+                toFieldPath: spec.forProvider.storageMb
+                transforms:
+                  - type: map
+                    map:
+                      small: "32768"
+                      medium: "131072"
+                      large: "262144"
+                  - type: convert
+                    convert: { toType: number }
+              - type: FromCompositeFieldPath
+                fromFieldPath: spec.size
+                toFieldPath: spec.forProvider.storageTier
+                transforms:
+                  - type: map
+                    map:
+                      small: P4
+                      medium: P20
+                      large: P30
+              - type: FromCompositeFieldPath
+                fromFieldPath: spec.backupRetentionDays
+                toFieldPath: spec.forProvider.backupRetentionDays
+              - type: FromCompositeFieldPath
+                fromFieldPath: spec.zone
+                toFieldPath: spec.forProvider.zone
+              - type: FromCompositeFieldPath
+                fromFieldPath: metadata.name
+                toFieldPath: spec.forProvider.network.delegatedSubnetIdRef.name
+                transforms:
+                  - type: string
+                    string: { fmt: "%s-pg-subnet" }
+              - type: FromCompositeFieldPath
+                fromFieldPath: metadata.name
+                toFieldPath: spec.forProvider.network.privateDnsZoneIdRef.name
+                transforms:
+                  - type: string
+                    string: { fmt: "%s-pg-zone" }
+          # Entra group as server admin.
+          - name: ad-administrator
+            base:
+              apiVersion: dbforpostgresql.azure.m.upbound.io/v1beta1
+              kind: FlexibleServerActiveDirectoryAdministrator
+              spec:
+                forProvider:
+                  principalType: Group
+            patches:
+              - type: FromCompositeFieldPath
+                fromFieldPath: metadata.name
+                toFieldPath: metadata.name
+                transforms:
+                  - type: string
+                    string: { fmt: "%s-pg-admin" }
+              - type: FromCompositeFieldPath
+                fromFieldPath: spec.adminGroupObjectId
+                toFieldPath: spec.forProvider.objectId
+              - type: FromCompositeFieldPath
+                fromFieldPath: spec.adminGroupPrincipalName
+                toFieldPath: spec.forProvider.principalName
+              - type: FromCompositeFieldPath
+                fromFieldPath: spec.resourceGroupName
+                toFieldPath: spec.forProvider.resourceGroupName
+              - type: FromCompositeFieldPath
+                fromFieldPath: metadata.name
+                toFieldPath: spec.forProvider.serverName
+                transforms:
+                  - type: string
+                    string: { fmt: "%s-pg-server" }
+          # The database on the server.
+          - name: database
+            base:
+              apiVersion: dbforpostgresql.azure.m.upbound.io/v1beta1
+              kind: FlexibleServerDatabase
+            patches:
+              - type: FromCompositeFieldPath
+                fromFieldPath: spec.databaseName
+                toFieldPath: metadata.name
+              - type: FromCompositeFieldPath
+                fromFieldPath: metadata.name
+                toFieldPath: spec.forProvider.serverIdRef.name
+                transforms:
+                  - type: string
+                    string: { fmt: "%s-pg-server" }
