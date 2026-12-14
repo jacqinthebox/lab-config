@@ -1,0 +1,39 @@
+# Scenario C prerequisite. The Radius edge chart (0.42.42-dev, commit f30f4c8c1)
+# gives the dynamic-rp service account no access to the demo.platform API
+# group (deploy/Chart/templates/dynamic-rp/rbac.yaml), and the recipes run
+# with that account. Apply once per cluster, after the XRDs exist.
+# UNVERIFIED: that dynamic-rp is the only account that runs these recipes,
+# the plural names of the XRDs, and the namespace of the Radius release.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: radius-demo-platform-xrs
+rules:
+  - apiGroups:
+      - demo.platform
+    resources:
+      - postgresqldatabases
+      - objectstorages
+      - secretstores
+      - kubernetesclusters
+    verbs:
+      - create
+      - delete
+      - get
+      - list
+      - patch
+      - update
+      - watch
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: radius-demo-platform-xrs
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: radius-demo-platform-xrs
+subjects:
+  - kind: ServiceAccount
+    name: dynamic-rp
+    namespace: radius-system

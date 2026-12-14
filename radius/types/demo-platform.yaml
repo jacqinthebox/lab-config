@@ -1,0 +1,49 @@
+# Custom Radius resource types for building blocks that have no built-in type.
+# Format: https://docs.radapp.io/latest/extensibility/resource-types/
+# No capabilities entry: the recipe pack of the environment provisions it.
+namespace: Demo.Platform
+types:
+  kubernetesClusters:
+    description: |
+      The kubernetes-cluster building block: a managed Kubernetes cluster with
+      the platform baseline (tags, Entra ID, logging, private network).
+
+      A cluster normally outlives an application. Leave `application` empty
+      so the cluster belongs to the Environment and not to one application.
+
+      ```bicep
+      resource cluster 'Demo.Platform/kubernetesClusters@2025-08-01-preview' = {
+        name: 'team-a'
+        properties: {
+          environment: environment
+          size: 'S'
+        }
+      }
+      ```
+    apiVersions:
+      '2025-08-01-preview':
+        schema:
+          type: object
+          properties:
+            environment:
+              type: string
+              description: "(Required) The Radius Environment ID."
+            application:
+              type: string
+              description: "(Optional) The Radius Application ID. Leave empty for a cluster that outlives applications."
+            size:
+              type: string
+              enum: ['S', 'M', 'L']
+              description: "(Required) The size of the cluster. The platform maps it to node size and node count."
+            kubernetesVersion:
+              type: string
+              description: "(Optional) The Kubernetes minor version, such as 1.33. The platform default applies when empty."
+            apiServer:
+              type: string
+              readOnly: true
+              description: "(Read Only) The URL of the Kubernetes API server."
+            oidcIssuerUrl:
+              type: string
+              readOnly: true
+              description: "(Read Only) The OIDC issuer URL of the cluster, for workload identity federation."
+          required: [environment, size]

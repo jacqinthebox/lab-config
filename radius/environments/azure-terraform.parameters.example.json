@@ -1,0 +1,57 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentParameters.json#",
+  "contentVersion": "1.0.0.0",
+  "parameters": {
+    "azureSubscriptionId": {
+      "value": "00000000-0000-0000-0000-000000000000"
+    },
+    "azureResourceGroup": {
+      "value": "rg-scenario-b"
+    },
+    "radiusAzureClientId": {
+      "value": "00000000-0000-0000-0000-000000000000"
+    },
+    "location": {
+      "value": "westeurope"
+    },
+    "tenantId": {
+      "value": "00000000-0000-0000-0000-000000000000"
+    },
+    "tags": {
+      "value": {
+        "owner": "platform",
+        "environment": "lab"
+      }
+    },
+    "logAnalyticsWorkspaceId": {
+      "value": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-logging/providers/Microsoft.OperationalInsights/workspaces/log-platform"
+    },
+    "adminGroupObjectId": {
+      "value": "00000000-0000-0000-0000-000000000000"
+    },
+    "adminGroupPrincipalName": {
+      "value": "platform-admins"
+    },
+    "postgresSubnetId": {
+      "value": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-network/providers/Microsoft.Network/virtualNetworks/vnet-platform/subnets/snet-postgres"
+    },
+    "postgresPrivateDnsZoneId": {
+      "value": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-network/providers/Microsoft.Network/privateDnsZones/privatelink.postgres.database.azure.com"
+    },
+    "privateEndpointSubnetId": {
+      "value": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-network/providers/Microsoft.Network/virtualNetworks/vnet-platform/subnets/snet-private-endpoints"
+    },
+    "blobPrivateDnsZoneId": {
+      "value": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-network/providers/Microsoft.Network/privateDnsZones/privatelink.blob.core.windows.net"
+    },
+    "vaultPrivateDnsZoneId": {
+      "value": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-network/providers/Microsoft.Network/privateDnsZones/privatelink.vaultcore.azure.net"
+    },
+    "nodeSubnetId": {
+      "value": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-network/providers/Microsoft.Network/virtualNetworks/vnet-platform/subnets/snet-aks-nodes"
+    },
+    "isPurgeProtectionEnabled": {
+      "value": false
+    }
+  }
+}
