@@ -1,0 +1,14 @@
+{
+  "name": "backstage-poc-static-checks",
+  "private": true,
+  "type": "module",
+  "description": "Static checks for the Backstage catalog entities and templates. No Backstage instance needed.",
+  "scripts": {
+    "validate": "node validate.mjs"
+  },
+  "dependencies": {
+    "ajv": "8.17.1",
+    "nunjitsu": "0.7.0",
+    "yaml": "2.8.1"
+  }
+}

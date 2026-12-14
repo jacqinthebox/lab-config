@@ -1,0 +1,20 @@
+# One System groups the building blocks so that a developer finds them
+# together and the catalog graph shows what belongs to the PoC.
+apiVersion: backstage.io/v1alpha1
+kind: System
+metadata:
+  name: lab-building-blocks
+  title: Building blocks PoC (lab)
+  description: >-
+    Cloud-neutral building blocks served through Crossplane (scenario A) and
+    Radius (scenario B and C). Lab only, not for production.
+  tags:
+    - poc
+    - lab
+  links:
+    - url: https://github.com/jacqinthebox/lab-config/blob/main/docs/building-block-contract.md
+      title: Building block contract
+      type: documentation
+spec:
+  owner: group:default/lab-platform-team
+  type: platform-poc

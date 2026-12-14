@@ -1,0 +1,12 @@
+# Requested through Backstage. Change it with a pull request, not by hand
+# on the cluster: Flux reverts manual changes.
+apiVersion: demo.platform/v1alpha1
+kind: ObjectStorage
+metadata:
+  name: "${{ values.name }}"
+  namespace: "${{ values.name }}"
+  labels:
+    platform.demo/building-block: object-storage
+    platform.demo/requested-via: backstage
+spec:
+  containerName: "${{ values.containerName }}"

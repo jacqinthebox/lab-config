@@ -1,0 +1,93 @@
+# Scenario A: request the object-storage building block.
+# The template does not call Crossplane. It renders an XR and opens a pull
+# request; after review and merge, Flux applies it. See
+# docs/decisions/backstage.md for the reasoning and the upstream checks.
+apiVersion: scaffolder.backstage.io/v1beta3
+kind: Template
+metadata:
+  name: request-object-storage
+  title: Request object storage
+  description: >-
+    Request an object storage container through a pull request (scenario A,
+    Crossplane).
+  tags:
+    - building-block
+    - scenario-a
+    - crossplane
+spec:
+  # Lab placeholders: replace owner and lifecycle before real use.
+  owner: group:default/lab-platform-team
+  type: building-block
+  lifecycle: experimental
+  parameters:
+    # Only the developer inputs of docs/building-block-contract.md, plus a
+    # name. No location, network, SKU or identity input.
+    - title: Request object storage
+      required:
+        - name
+        - containerName
+      properties:
+        name:
+          title: Name
+          type: string
+          description: >-
+            Name of this request. It becomes the folder, the namespace and the
+            resource name. Lowercase letters, digits and hyphens; starts with a
+            letter.
+          pattern: ^[a-z]([-a-z0-9]{0,38}[a-z0-9])?$
+          maxLength: 40
+          ui:autofocus: true
+        containerName:
+          title: Container name
+          type: string
+          description: >-
+            Name of the storage container (bucket). 3 to 63 characters:
+            lowercase letters, digits and single hyphens.
+          pattern: ^[a-z0-9](-?[a-z0-9]){2,62}$
+          maxLength: 63
+  steps:
+    - id: render
+      name: Render the manifests
+      action: fetch:template
+      input:
+        url: ./skeleton
+        # Render straight into the repository path, so the pull request step
+        # can publish the workspace root as is.
+        targetPath: gitops/overlays/aks-lab-dev-we-01/apps/${{ parameters.name }}
+        values:
+          name: ${{ parameters.name }}
+          containerName: ${{ parameters.containerName }}
+    - id: publish
+      name: Open the pull request
+      action: publish:github:pull-request
+      input:
+        repoUrl: github.com?owner=jacqinthebox&repo=lab-config
+        branchName: backstage/object-storage-${{ parameters.name }}
+        title: "feat(apps): request object-storage ${{ parameters.name }}"
+        commitMessage: "feat(apps): request object-storage ${{ parameters.name }}"
+        description: |
+          Requested through Backstage by `${{ user.ref }}`.
+
+          - Building block: `object-storage` (`ObjectStorage.demo.platform/v1alpha1`)
+          - Name and namespace: `${{ parameters.name }}`
+          - Container name: `${{ parameters.containerName }}`
+
+          Review checklist:
+
+          - [ ] The folder `gitops/overlays/aks-lab-dev-we-01/apps/${{ parameters.name }}` is new.
+            A changed file means the name is already in use.
+          - [ ] `gitops/overlays/aks-lab-dev-we-01/apps/kustomization.yaml` lists
+            `${{ parameters.name }}` under `resources`. Flux applies nothing
+            without that line. Add it to this branch before the merge.
+
+          After the merge, Flux applies the request on its next reconcile.
+  output:
+    links:
+      - title: Open the pull request
+        url: ${{ steps.publish.output.remoteUrl }}
+    text:
+      - title: What happens next
+        content: |
+          The request is pull request #${{ steps.publish.output.pullRequestNumber }}.
+          Nothing is created until the platform team reviews and merges it.
+          After the merge, Flux applies the request to the lab cluster.

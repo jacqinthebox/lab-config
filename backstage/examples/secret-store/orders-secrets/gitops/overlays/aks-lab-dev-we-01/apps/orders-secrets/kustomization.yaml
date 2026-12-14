@@ -1,0 +1,16 @@
+# Self-contained request: one namespace plus one building block.
+# The namespace comes from the shared primitive, so platform defaults that
+# land there apply to every request.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../../../base/primitives/namespace
+  - xr.yaml
+patches:
+  - target:
+      kind: Namespace
+      name: placeholder
+    patch: |-
+      - op: replace
+        path: /metadata/name
+        value: "orders-secrets"

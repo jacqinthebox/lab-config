@@ -1,0 +1,107 @@
+# Scenario B and C: request the kubernetes-cluster building block through the
+# custom Radius type Demo.Platform/kubernetesClusters (radius/types/).
+# A separate template, not a block of radius-application: a cluster outlives
+# an application and belongs to the Radius environment (see
+# radius/types/cluster.bicep).
+# The template does not call Radius. It renders cluster.bicep and opens a pull
+# request. How a merged file gets deployed is an open point; see
+# docs/decisions/backstage.md.
+apiVersion: scaffolder.backstage.io/v1beta3
+kind: Template
+metadata:
+  name: radius-kubernetes-cluster
+  title: Request a Kubernetes cluster (Radius)
+  description: >-
+    Request a managed Kubernetes cluster as a Radius resource, through a pull
+    request (scenario B and C).
+  tags:
+    - building-block
+    - scenario-b
+    - scenario-c
+    - radius
+spec:
+  # Lab placeholders: replace owner and lifecycle before real use.
+  owner: group:default/lab-platform-team
+  type: building-block
+  lifecycle: experimental
+  parameters:
+    # Only the developer inputs of docs/building-block-contract.md, plus a
+    # name. No location, network, SKU or identity input.
+    - title: Request a Kubernetes cluster (Radius)
+      required:
+        - name
+        - size
+      properties:
+        name:
+          title: Name
+          type: string
+          description: >-
+            Name of the cluster request. It becomes the folder and the Radius
+            resource name. Lowercase letters, digits and hyphens; starts with
+            a letter.
+          pattern: ^[a-z]([-a-z0-9]{0,38}[a-z0-9])?$
+          maxLength: 40
+          ui:autofocus: true
+        size:
+          title: Size
+          type: string
+          description: S, M or L. The platform maps the size to capacity.
+          enum:
+            - S
+            - M
+            - L
+          default: S
+        kubernetesVersion:
+          title: Kubernetes version (optional)
+          type: string
+          description: >-
+            Minor or patch version, such as 1.33 or 1.33.2. Leave empty for
+            the platform default.
+          pattern: ^1\.[0-9]{1,2}(\.[0-9]{1,2})?$
+  steps:
+    - id: render
+      name: Render cluster.bicep
+      action: fetch:template
+      input:
+        url: ./skeleton
+        # Below radius/types/ so that Bicep finds radius/types/bicepconfig.json,
+        # which declares the extension of the custom type.
+        targetPath: radius/types/clusters/${{ parameters.name }}
+        values:
+          name: ${{ parameters.name }}
+          size: ${{ parameters.size }}
+          kubernetesVersion: ${{ parameters.kubernetesVersion }}
+    - id: publish
+      name: Open the pull request
+      action: publish:github:pull-request
+      input:
+        repoUrl: github.com?owner=jacqinthebox&repo=lab-config
+        branchName: backstage/radius-cluster-${{ parameters.name }}
+        title: "feat(radius): request kubernetes-cluster ${{ parameters.name }}"
+        commitMessage: "feat(radius): request kubernetes-cluster ${{ parameters.name }}"
+        description: |
+          Requested through Backstage by `${{ user.ref }}`.
+
+          - Building block: `kubernetes-cluster` (`Demo.Platform/kubernetesClusters`)
+          - File: `radius/types/clusters/${{ parameters.name }}/cluster.bicep`
+          - Size: `${{ parameters.size }}`
+          - Kubernetes version: `${{ parameters.kubernetesVersion or 'platform default' }}`
+
+          Review checklist:
+
+          - [ ] The folder `radius/types/clusters/${{ parameters.name }}` is new.
+            A changed file means the name is already in use.
+
+          Merging this pull request deploys nothing by itself. The repository
+          has no deployment path for Radius files yet; see
+          `docs/decisions/backstage.md`, section "Not verified or open".
+  output:
+    links:
+      - title: Open the pull request
+        url: ${{ steps.publish.output.remoteUrl }}
+    text:
+      - title: What happens next
+        content: |
+          The request is pull request #${{ steps.publish.output.pullRequestNumber }}.
+          After the merge, the platform team deploys cluster.bicep to the Radius
+          environment of scenario B or C. That step is not automated yet.

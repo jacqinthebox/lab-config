@@ -1,0 +1,14 @@
+# Requested through Backstage. Change it with a pull request, not by hand
+# on the cluster: Flux reverts manual changes.
+apiVersion: demo.platform/v1alpha1
+kind: PostgreSqlDatabase
+metadata:
+  name: "orders-db"
+  namespace: "orders-db"
+  labels:
+    platform.demo/building-block: postgresql
+    platform.demo/requested-via: backstage
+spec:
+  size: "M"
+  database: "orders"
+  backupRetentionDays: 10

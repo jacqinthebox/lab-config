@@ -1,0 +1,20 @@
+# Root Location of the PoC. Register this one file in Backstage; it pulls in
+# the catalog entities and the templates through relative targets.
+# spec.type is left out on purpose: the targets inherit the type of the
+# location that reads this file (url on GitHub, file on a local checkout).
+apiVersion: backstage.io/v1alpha1
+kind: Location
+metadata:
+  name: lab-platform-poc
+  description: Catalog entities and software templates of the building block PoC (lab).
+spec:
+  targets:
+    - ./catalog/org.yaml
+    - ./catalog/system.yaml
+    - ./catalog/building-blocks.yaml
+    - ./templates/postgresql/template.yaml
+    - ./templates/object-storage/template.yaml
+    - ./templates/secret-store/template.yaml
+    - ./templates/kubernetes-cluster/template.yaml
+    - ./templates/radius-application/template.yaml
+    - ./templates/radius-kubernetes-cluster/template.yaml

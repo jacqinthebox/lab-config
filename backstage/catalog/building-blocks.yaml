@@ -1,0 +1,116 @@
+# One Resource per building block: the entry a developer finds in the catalog.
+# Each entry describes the offering, not a running instance. Requested
+# instances are not registered in the catalog yet (see
+# docs/decisions/backstage.md).
+# Inputs and outputs repeat docs/building-block-contract.md; that file wins.
+---
+apiVersion: backstage.io/v1alpha1
+kind: Resource
+metadata:
+  name: building-block-postgresql
+  title: PostgreSQL database (building block)
+  description: >-
+    A managed PostgreSQL database. Inputs: size (S, M or L), database,
+    backupRetentionDays (default 10). Outputs: host, port, database. Request
+    it with the template request-postgresql (scenario A) or radius-application
+    (scenario B and C).
+  tags:
+    - building-block
+    - scenario-a
+    - scenario-b
+    - scenario-c
+  annotations:
+    # Custom annotations, read by people and scripts only; no plugin uses them.
+    platform.demo/crossplane-kind: PostgreSqlDatabase.demo.platform/v1alpha1
+    platform.demo/radius-type: Radius.Data/postgreSqlDatabases
+  links:
+    - url: https://github.com/jacqinthebox/lab-config/blob/main/docs/building-block-contract.md#postgresql
+      title: Contract (inputs and outputs)
+      type: documentation
+spec:
+  type: building-block
+  owner: group:default/lab-platform-team
+  system: lab-building-blocks
+---
+apiVersion: backstage.io/v1alpha1
+kind: Resource
+metadata:
+  name: building-block-object-storage
+  title: Object storage (building block)
+  description: >-
+    An object storage container (bucket). Inputs: containerName. Outputs:
+    endpoint, accountName, containerName, protocol. Request it with the
+    template request-object-storage (scenario A) or radius-application
+    (scenario B and C).
+  tags:
+    - building-block
+    - scenario-a
+    - scenario-b
+    - scenario-c
+  annotations:
+    # Custom annotations, read by people and scripts only; no plugin uses them.
+    platform.demo/crossplane-kind: ObjectStorage.demo.platform/v1alpha1
+    platform.demo/radius-type: Radius.Storage/objectStorage
+  links:
+    - url: https://github.com/jacqinthebox/lab-config/blob/main/docs/building-block-contract.md#object-storage
+      title: Contract (inputs and outputs)
+      type: documentation
+spec:
+  type: building-block
+  owner: group:default/lab-platform-team
+  system: lab-building-blocks
+---
+apiVersion: backstage.io/v1alpha1
+kind: Resource
+metadata:
+  name: building-block-secret-store
+  title: Secret store (building block)
+  description: >-
+    A store for secrets, keys and certificates. Inputs: none. Outputs:
+    vaultUri, name. Request it with the template request-secret-store
+    (scenario A) or radius-application (scenario B and C).
+  tags:
+    - building-block
+    - scenario-a
+    - scenario-b
+    - scenario-c
+  annotations:
+    # Custom annotations, read by people and scripts only; no plugin uses them.
+    platform.demo/crossplane-kind: SecretStore.demo.platform/v1alpha1
+    platform.demo/radius-type: Radius.Security/secrets
+  links:
+    - url: https://github.com/jacqinthebox/lab-config/blob/main/docs/building-block-contract.md#secret-store
+      title: Contract (inputs and outputs)
+      type: documentation
+spec:
+  type: building-block
+  owner: group:default/lab-platform-team
+  system: lab-building-blocks
+---
+apiVersion: backstage.io/v1alpha1
+kind: Resource
+metadata:
+  name: building-block-kubernetes-cluster
+  title: Kubernetes cluster (building block)
+  description: >-
+    A managed Kubernetes cluster. Inputs: size (S, M or L), kubernetesVersion
+    (optional). Outputs: apiServer, oidcIssuerUrl. Request it with the
+    template request-kubernetes-cluster (scenario A) or
+    radius-kubernetes-cluster (scenario B and C).
+  tags:
+    - building-block
+    - scenario-a
+    - scenario-b
+    - scenario-c
+  annotations:
+    # Custom annotations, read by people and scripts only; no plugin uses them.
+    platform.demo/crossplane-kind: KubernetesCluster.demo.platform/v1alpha1
+    platform.demo/radius-type: Demo.Platform/kubernetesClusters
+  links:
+    - url: https://github.com/jacqinthebox/lab-config/blob/main/docs/building-block-contract.md#kubernetes-cluster
+      title: Contract (inputs and outputs)
+      type: documentation
+spec:
+  type: building-block
+  owner: group:default/lab-platform-team
+  system: lab-building-blocks

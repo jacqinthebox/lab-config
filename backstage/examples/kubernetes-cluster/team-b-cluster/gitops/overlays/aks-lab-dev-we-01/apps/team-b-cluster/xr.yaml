@@ -1,0 +1,12 @@
+# Requested through Backstage. Change it with a pull request, not by hand
+# on the cluster: Flux reverts manual changes.
+apiVersion: demo.platform/v1alpha1
+kind: KubernetesCluster
+metadata:
+  name: "team-b-cluster"
+  namespace: "team-b-cluster"
+  labels:
+    platform.demo/building-block: kubernetes-cluster
+    platform.demo/requested-via: backstage
+spec:
+  size: "L"

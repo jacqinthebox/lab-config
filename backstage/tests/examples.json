@@ -1,0 +1,92 @@
+{
+  "postgresql": [
+    {
+      "id": "orders-db",
+      "parameters": {
+        "name": "orders-db",
+        "size": "M",
+        "database": "orders",
+        "backupRetentionDays": 10
+      },
+      "expectSpec": {
+        "size": "M",
+        "database": "orders",
+        "backupRetentionDays": 10
+      }
+    }
+  ],
+  "object-storage": [
+    {
+      "id": "invoices",
+      "parameters": {
+        "name": "invoices",
+        "containerName": "invoices-archive"
+      },
+      "expectSpec": { "containerName": "invoices-archive" }
+    }
+  ],
+  "secret-store": [
+    {
+      "id": "orders-secrets",
+      "parameters": { "name": "orders-secrets" },
+      "expectSpec": {}
+    }
+  ],
+  "kubernetes-cluster": [
+    {
+      "id": "team-a-cluster",
+      "parameters": {
+        "name": "team-a-cluster",
+        "size": "S",
+        "kubernetesVersion": "1.30"
+      },
+      "expectSpec": { "size": "S", "kubernetesVersion": "1.30" }
+    },
+    {
+      "id": "team-b-cluster",
+      "parameters": { "name": "team-b-cluster", "size": "L" },
+      "expectSpec": { "size": "L" }
+    }
+  ],
+  "radius-application": [
+    {
+      "id": "orders",
+      "parameters": {
+        "name": "orders",
+        "image": "ghcr.io/example/orders:1.4.2",
+        "port": 8080,
+        "postgresql": true,
+        "size": "S",
+        "database": "orders",
+        "objectStorage": true,
+        "containerName": "orders-files",
+        "secretStore": true
+      }
+    },
+    {
+      "id": "hello",
+      "parameters": {
+        "name": "hello",
+        "image": "ghcr.io/example/hello:0.1.0",
+        "port": 8080,
+        "postgresql": false,
+        "objectStorage": false,
+        "secretStore": false
+      }
+    }
+  ],
+  "radius-kubernetes-cluster": [
+    {
+      "id": "team-a-cluster",
+      "parameters": {
+        "name": "team-a-cluster",
+        "size": "S",
+        "kubernetesVersion": "1.33"
+      }
+    },
+    {
+      "id": "team-b-cluster",
+      "parameters": { "name": "team-b-cluster", "size": "L" }
+    }
+  ]
+}

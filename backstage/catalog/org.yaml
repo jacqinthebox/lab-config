@@ -1,0 +1,12 @@
+# Lab placeholder owner. It exists so that owner references resolve in an
+# empty Backstage instance. Delete it when real org data is ingested and point
+# spec.owner of the other entities at a real group.
+apiVersion: backstage.io/v1alpha1
+kind: Group
+metadata:
+  name: lab-platform-team
+  title: Lab platform team (placeholder)
+  description: Placeholder owner for the PoC. Not a real team.
+spec:
+  type: team
+  children: []

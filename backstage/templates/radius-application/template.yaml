@@ -1,0 +1,172 @@
+# Scenario B and C: scaffold a Radius application that uses building blocks.
+# The same app.bicep serves both scenarios; only the Radius environment it is
+# deployed to differs, so this template has no scenario input.
+# The template does not call Radius. It renders app.bicep and opens a pull
+# request. How a merged app.bicep gets deployed is an open point; see
+# docs/decisions/backstage.md.
+apiVersion: scaffolder.backstage.io/v1beta3
+kind: Template
+metadata:
+  name: radius-application
+  title: Create a Radius application with building blocks
+  description: >-
+    Scaffold a Radius application (app.bicep) that uses building blocks,
+    through a pull request (scenario B and C).
+  tags:
+    - building-block
+    - scenario-b
+    - scenario-c
+    - radius
+spec:
+  # Lab placeholders: replace owner and lifecycle before real use.
+  owner: group:default/lab-platform-team
+  type: building-block
+  lifecycle: experimental
+  parameters:
+    - title: Application
+      required:
+        - name
+        - image
+      properties:
+        name:
+          title: Name
+          type: string
+          description: >-
+            Name of the application. It becomes the folder and the Radius
+            application name. Lowercase letters, digits and hyphens; starts
+            with a letter.
+          pattern: ^[a-z]([-a-z0-9]{0,38}[a-z0-9])?$
+          maxLength: 40
+          ui:autofocus: true
+        image:
+          title: Container image
+          type: string
+          description: >-
+            Image of the workload, with a fixed tag or a digest, such as
+            registry.example.com/team/app:1.4.2. The tag latest is refused.
+          pattern: ^(?!.*:latest$)[a-z0-9]([-a-z0-9._/]*[a-z0-9])?(:[0-9]{1,5}/[-a-z0-9._/]*[a-z0-9])?(:[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}|@sha256:[a-f0-9]{64})$
+        port:
+          title: Container port
+          type: integer
+          description: Port the workload listens on.
+          default: 8080
+          minimum: 1
+          maximum: 65535
+    # Only the developer inputs of docs/building-block-contract.md that the
+    # Radius types accept. Fields of a block show up when the block is chosen.
+    - title: Building blocks
+      properties:
+        postgresql:
+          title: PostgreSQL database
+          type: boolean
+          default: false
+        objectStorage:
+          title: Object storage
+          type: boolean
+          default: false
+        secretStore:
+          title: Secret store
+          type: boolean
+          default: false
+      dependencies:
+        postgresql:
+          allOf:
+            - if:
+                properties:
+                  postgresql:
+                    const: true
+              then:
+                properties:
+                  size:
+                    title: Database size
+                    type: string
+                    description: S, M or L. The platform maps the size to capacity.
+                    enum:
+                      - S
+                      - M
+                      - L
+                    default: S
+                  database:
+                    title: Database name
+                    type: string
+                    description: >-
+                      Name of the database. Lowercase letters, digits and
+                      underscores; starts with a letter.
+                    pattern: ^[a-z][a-z0-9_]{0,62}$
+                    maxLength: 63
+                required:
+                  - size
+                  - database
+        objectStorage:
+          allOf:
+            - if:
+                properties:
+                  objectStorage:
+                    const: true
+              then:
+                properties:
+                  containerName:
+                    title: Container name
+                    type: string
+                    description: >-
+                      Name of the storage container (bucket). 3 to 63
+                      characters: lowercase letters, digits and single hyphens.
+                    pattern: ^[a-z0-9](-?[a-z0-9]){2,62}$
+                    maxLength: 63
+                required:
+                  - containerName
+  steps:
+    - id: render
+      name: Render app.bicep
+      action: fetch:template
+      input:
+        url: ./skeleton
+        targetPath: radius/app/${{ parameters.name }}
+        values:
+          name: ${{ parameters.name }}
+          image: ${{ parameters.image }}
+          port: ${{ parameters.port }}
+          postgresql: ${{ parameters.postgresql }}
+          size: ${{ parameters.size }}
+          database: ${{ parameters.database }}
+          objectStorage: ${{ parameters.objectStorage }}
+          containerName: ${{ parameters.containerName }}
+          secretStore: ${{ parameters.secretStore }}
+    - id: publish
+      name: Open the pull request
+      action: publish:github:pull-request
+      input:
+        repoUrl: github.com?owner=jacqinthebox&repo=lab-config
+        branchName: backstage/radius-app-${{ parameters.name }}
+        title: "feat(radius): add application ${{ parameters.name }}"
+        commitMessage: "feat(radius): add application ${{ parameters.name }}"
+        description: |
+          Requested through Backstage by `${{ user.ref }}`.
+
+          - Radius application: `${{ parameters.name }}`
+          - File: `radius/app/${{ parameters.name }}/app.bicep`
+          - Image: `${{ parameters.image }}`
+          - PostgreSQL: ${{ parameters.postgresql }}
+          - Object storage: ${{ parameters.objectStorage }}
+          - Secret store: ${{ parameters.secretStore }}
+
+          Review checklist:
+
+          - [ ] The folder `radius/app/${{ parameters.name }}` is new.
+            A changed file means the name is already in use.
+          - [ ] No secret value is in the file. The database password is a
+            `@secure()` parameter and comes in at deploy time.
+
+          Merging this pull request deploys nothing by itself. The repository
+          has no deployment path for Radius applications yet; see
+          `docs/decisions/backstage.md`, section "Not verified or open".
+  output:
+    links:
+      - title: Open the pull request
+        url: ${{ steps.publish.output.remoteUrl }}
+    text:
+      - title: What happens next
+        content: |
+          The request is pull request #${{ steps.publish.output.pullRequestNumber }}.
+          After the merge, the platform team deploys app.bicep to the Radius
+          environment of scenario B or C. That step is not automated yet.
