@@ -1,6 +1,6 @@
 # Recipes (scenario B)
 
-Two ways to serve the bouwblokken through Radius, both kept in this repo so
+Two ways to serve the building blocks through Radius, both kept in this repo so
 the PoC can measure the difference.
 
 ## 1. Existing module as recipe (primary)

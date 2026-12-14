@@ -1,4 +1,4 @@
-# function-patch-and-transform: the pipeline function the bouwblokken
+# function-patch-and-transform: the pipeline function the building-block
 # compositions use. Image from the official release; no custom build.
 apiVersion: apps/v1
 kind: Deployment

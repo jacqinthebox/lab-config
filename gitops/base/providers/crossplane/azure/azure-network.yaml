@@ -1,5 +1,5 @@
 # Only the network family member, for the Subnet, PrivateDnsZone and
-# PrivateDnsZoneVirtualNetworkLink CRDs the bouwblokken compositions use.
+# PrivateDnsZoneVirtualNetworkLink CRDs the building-block compositions use.
 apiVersion: pkg.crossplane.io/v1
 kind: Provider
 metadata:
