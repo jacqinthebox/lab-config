@@ -20,8 +20,11 @@ which part of the chain works.
 
 ## Files
 
-- `app.py`: the application. Standard library only.
-- `Dockerfile`: the container image.
+- `src/backend/`: the backend. A JSON API over Dapr, standard library
+  only. `dapr.py` is the sidecar client, `main.py` the server.
+- `src/ui/`: the UI. Static HTML, CSS and JavaScript. It talks only to
+  the backend API.
+- `src/Dockerfile`: builds backend and UI into one image.
 - `app.bicep`: the application on a Radius environment (scenario B and
   C). Uses the edge Bicep types, pinned by digest in
   `bicepconfig.json`. The Dapr components use the legacy
@@ -46,9 +49,9 @@ which part of the chain works.
 ## Build and push
 
 ```bash
-cd examples/sendfile
+cd examples/sendfile/src
 docker buildx build --platform linux/amd64 \
-  -t <your-registry>/sendfile:0.2.0 --push .
+  -t <your-registry>/sendfile:0.2.1 --push .
 ```
 
 ## Deploy
