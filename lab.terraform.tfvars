@@ -1,18 +1,13 @@
-# Lab instance for lab-azurerm-platform-stack. No secrets in this file.
-# Fill in your own IDs: az account show --query "{sub:id, tenant:tenantId}"
-subscription_id        = "00000000-0000-0000-0000-000000000000"
-tenant_id              = "00000000-0000-0000-0000-000000000000"
-workload               = "lab"
-environment            = "dev"
+subscription_id = "d0a6cfa4-2b0a-4f32-b22c-ef0407dab99c"
+tenant_id       = "223fd86e-568e-4cf6-aff2-fd713a32ff1d"
+workload        = "lab"
+environment     = "dev"
 # Entra group object IDs that get cluster admin. Empty: only the deployer.
-admin_group_object_ids = []
+admin_group_object_ids = ["6a1a348e-6256-40d2-8456-46194d9e698f"]
 tags                   = { purpose = "lab" }
 
-# Your public IP: curl -s https://ifconfig.me
-allowed_ip_ranges = ["<your-ip>/32"]
+allowed_ip_ranges = ["81.207.207.150/32"]
 
-# Public repo, so Flux needs no secret. For a private repo, set secret_name
-# and create that cluster secret after the apply.
 gitops = {
   repository_url = "https://github.com/jacqinthebox/lab-config.git"
   path           = "./gitops/overlays"
