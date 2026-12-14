@@ -1,10 +1,10 @@
-"""sendfile backend: a FastAPI JSON API over Dapr, plus the static UI.
+"""sendfile backend: a small FastAPI app that only talks to Dapr.
 
-The backend imports no cloud SDK and holds no connection strings.
-See dapr.py for the sidecar client.
+Which storage, database and vault sit behind the sidecar is the job of
+the Dapr components the platform provisions. The app never knows.
 
 Endpoints:
-- GET    /healthz            liveness, no sidecar dependency
+- GET    /healthz            liveness
 - GET    /api/limit          the upload limit from Key Vault
 - GET    /api/files          file metadata from PostgreSQL
 - POST   /api/files?name=    store a blob and its metadata
@@ -14,107 +14,130 @@ Endpoints:
 Run locally: python main.py. In the container: uvicorn main:app.
 """
 
+import base64
 import hashlib
+import json
+import os
 import re
 import time
 from datetime import datetime, timezone
 from pathlib import Path
 
+import httpx
 from fastapi import FastAPI, HTTPException, Query, Request, Response
 from fastapi.staticfiles import StaticFiles
 
-import dapr
-from dapr import DaprError
+DAPR = "http://localhost:" + os.environ.get("DAPR_HTTP_PORT", "3500")
+FILES_BINDING = os.environ.get("CONNECTION_FILES_COMPONENTNAME", "files")
+STATE_STORE = os.environ.get("CONNECTION_STATE_COMPONENTNAME", "statestore")
+SECRET_STORE = os.environ.get("CONNECTION_SECRETS_COMPONENTNAME", "secretstore")
 
-UI_DIR = Path(__file__).resolve().parent.parent / "ui"
 NAME_PATTERN = re.compile(r"^[A-Za-z0-9._-]{1,100}$")
 SECRET_LIMIT = "max-upload-bytes"
-SECRET_CACHE_SECONDS = 60
-PAGE_LIMIT = 50
 
-app = FastAPI(title="sendfile", docs_url=None, redoc_url=None)
-
-_limit_cache = (0.0, None)
+app = FastAPI()
+ui = Path(__file__).resolve().parent.parent / "ui"
 
 
-def upload_limit() -> int:
+async def dapr(method: str, path: str, body=None) -> bytes:
+    """One call to the Dapr sidecar. Raises 503 when it fails."""
+    try:
+        async with httpx.AsyncClient(base_url=DAPR, timeout=30) as client:
+            response = await client.request(method, path, json=body)
+    except httpx.HTTPError as error:
+        raise HTTPException(status_code=503, detail=f"Dapr: {error}")
+    if response.status_code >= 400:
+        raise HTTPException(status_code=503, detail=response.text)
+    return response.content
+
+
+async def get_secret(name: str) -> str:
+    payload = json.loads(await dapr("GET", f"/v1.0/secrets/{SECRET_STORE}/{name}"))
+    if not payload:
+        raise HTTPException(status_code=503, detail=f"secret {name} not found")
+    return next(iter(payload.values()))
+
+
+limit_cache = (0.0, None)
+
+
+async def get_limit() -> int:
     """The upload limit from Key Vault, cached for a minute."""
-    global _limit_cache
-    now = time.monotonic()
-    if _limit_cache[1] is None or now - _limit_cache[0] > SECRET_CACHE_SECONDS:
-        _limit_cache = (now, int(dapr.get_secret(dapr.SECRETS, SECRET_LIMIT)))
-    return _limit_cache[1]
-
-
-def sidecar_error(error: DaprError, status: int) -> HTTPException:
-    # 503 for reads the app can retry, 502 for writes that failed midway.
-    return HTTPException(status_code=status, detail=str(error))
+    global limit_cache
+    read_at, limit = limit_cache
+    if limit is None or time.monotonic() - read_at > 60:
+        limit = int(await get_secret(SECRET_LIMIT))
+        limit_cache = (time.monotonic(), limit)
+    return limit
 
 
 @app.get("/healthz")
-def healthz() -> str:
+async def healthz():
     return "ok"
 
 
 @app.get("/api/limit")
-def limit() -> dict:
-    try:
-        return {"limitBytes": upload_limit()}
-    except DaprError as error:
-        raise sidecar_error(error, 503) from error
+async def read_limit():
+    return {"limitBytes": await get_limit()}
 
 
 @app.get("/api/files")
-def files() -> dict:
-    try:
-        return {"files": dapr.list_meta(PAGE_LIMIT)}
-    except DaprError as error:
-        raise sidecar_error(error, 503) from error
+async def list_files():
+    query = {
+        "filter": {},
+        "sort": [{"key": "uploadedAt", "order": "DESC"}],
+        "page": {"limit": 50},
+    }
+    result = json.loads(
+        await dapr("POST", f"/v1.0-alpha1/state/{STATE_STORE}/query", query)
+    )
+    return {"files": [item.get("data") or {} for item in result.get("results", [])]}
 
 
 @app.post("/api/files", status_code=201)
-async def upload(request: Request, name: str = Query(min_length=1)) -> dict:
+async def upload(request: Request, name: str = Query(min_length=1)):
     if not NAME_PATTERN.match(name):
         raise HTTPException(status_code=400, detail="invalid file name")
-    size = int(request.headers.get("Content-Length", 0))
-    try:
-        cap = upload_limit()
-    except DaprError as error:
-        raise sidecar_error(error, 503) from error
-    if size > cap:
-        raise HTTPException(status_code=413, detail="limit is %d bytes" % cap)
 
     content = await request.body()
+    limit = await get_limit()
+    if len(content) > limit:
+        raise HTTPException(status_code=413, detail=f"limit is {limit} bytes")
+
+    await dapr("POST", f"/v1.0/bindings/{FILES_BINDING}", {
+        "operation": "create",
+        "data": base64.b64encode(content).decode(),
+        "metadata": {"blobName": name},
+    })
     meta = {
         "name": name,
         "size": len(content),
         "sha256": hashlib.sha256(content).hexdigest(),
         "uploadedAt": datetime.now(timezone.utc).isoformat(timespec="seconds"),
     }
-    try:
-        dapr.put_blob(name, content)
-        dapr.save_meta(name, meta)
-    except DaprError as error:
-        raise sidecar_error(error, 502) from error
+    await dapr("POST", f"/v1.0/state/{STATE_STORE}?metadata.contentType=application/json",
+               [{"key": name, "value": meta}])
     return meta
 
 
 @app.delete("/api/files/{name}", status_code=204)
-def remove(name: str) -> Response:
+async def remove(name: str):
     if not NAME_PATTERN.match(name):
         raise HTTPException(status_code=400, detail="invalid file name")
-    try:
-        dapr.delete_blob(name)
-        dapr.delete_meta(name)
-    except DaprError as error:
-        raise sidecar_error(error, 502) from error
+
+    await dapr("POST", f"/v1.0/bindings/{FILES_BINDING}", {
+        "operation": "delete",
+        "data": "",
+        "metadata": {"blobName": name},
+    })
+    await dapr("DELETE", f"/v1.0/state/{STATE_STORE}/{name}")
     return Response(status_code=204)
 
 
-app.mount("/", StaticFiles(directory=UI_DIR, html=True), name="ui")
+app.mount("/", StaticFiles(directory=ui, html=True), name="ui")
 
 
 if __name__ == "__main__":
     import uvicorn
 
-    uvicorn.run(app, host="0.0.0.0", port=8080, log_level="info")
+    uvicorn.run(app, host="0.0.0.0", port=8080)
