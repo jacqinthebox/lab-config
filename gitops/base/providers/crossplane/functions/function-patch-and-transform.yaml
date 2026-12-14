@@ -1,0 +1,9 @@
+# function-patch-and-transform: the pipeline function the building-block
+# compositions use. Installed as a Crossplane package: a composition's
+# functionRef resolves a Function object, and Crossplane runs the pod itself.
+apiVersion: pkg.crossplane.io/v1
+kind: Function
+metadata:
+  name: function-patch-and-transform
+spec:
+  package: ghcr.io/crossplane-contrib/function-patch-and-transform:v0.11.3

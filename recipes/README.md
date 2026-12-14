@@ -34,6 +34,9 @@ validate`. Use it when the pack approach needs logic the module cannot carry.
 
 ## What is missing
 
+- **Scenario C is not built.** `app/demo.bicep` runs on the Terraform recipe
+  pack, so it is scenario B. Scenario C needs a recipe that creates a
+  Crossplane XR.
 - **Key Vault has no built-in Radius resource type.** `Radius.Security/secrets`
   stores secret values, not vaults. Serving Key Vault through Radius needs a
   custom Resource Type definition plus a recipe — measurable extra work for

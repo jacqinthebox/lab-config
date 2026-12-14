@@ -1,5 +1,6 @@
-// Scenario C: a Radius application that models both the container and the
-// infrastructure, deployed against the azure-lab recipe pack.
+// Scenario B: a Radius application that models both the container and the
+// infrastructure, deployed against the azure-lab recipe pack (Terraform).
+// Scenario C (Radius on top of Crossplane) is not built yet.
 //
 // Written against the Radius 0.62 resource types (Radius.Core, Radius.Compute,
 // Radius.Data). Verify the exact API versions with `rad resource-type show`

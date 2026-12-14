@@ -30,10 +30,10 @@ module "storage" {
   parent_id = local.rg_id
   tags      = { radius-resource = var.context.resource.name }
 
-  account_tier              = var.size == "small" ? "Standard" : "Premium"
-  account_kind              = var.size == "small" ? "StorageV2" : "BlockBlobStorage"
-  account_replication_type  = var.size == "small" ? "LRS" : "ZRS"
-  https_only                = true
-  min_tls_version           = "TLS1_2"
-  shared_access_key_enabled = false
+  account_tier               = var.size == "small" ? "Standard" : "Premium"
+  account_kind               = var.size == "small" ? "StorageV2" : "BlockBlobStorage"
+  account_replication_type   = var.size == "small" ? "LRS" : "ZRS"
+  https_traffic_only_enabled = true
+  min_tls_version            = "TLS1_2"
+  shared_access_key_enabled  = false
 }

@@ -54,7 +54,7 @@ resource pack 'Radius.Core/recipePacks@2025-08-01-preview' = {
           account_tier: 'Standard'
           account_kind: 'StorageV2'
           account_replication_type: 'LRS'
-          https_only: true
+          https_traffic_only_enabled: true
           min_tls_version: 'TLS1_2'
           shared_access_key_enabled: false
         }

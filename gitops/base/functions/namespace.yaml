@@ -1,7 +1,0 @@
-# The composition functions run as pods in crossplane-system. The namespace is
-# created here so the functions layer works even when the crossplane Helm
-# release is disabled.
-apiVersion: v1
-kind: Namespace
-metadata:
-  name: crossplane-system

@@ -130,7 +130,7 @@ spec:
                       medium: "131072"
                       large: "262144"
                   - type: convert
-                    convert: { toType: number }
+                    convert: { toType: int64 }
               - type: FromCompositeFieldPath
                 fromFieldPath: spec.size
                 toFieldPath: spec.forProvider.storageTier
