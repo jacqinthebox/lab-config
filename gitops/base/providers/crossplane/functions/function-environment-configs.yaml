@@ -1,0 +1,9 @@
+# function-environment-configs: loads the platform inputs (EnvironmentConfig
+# azure-platform) into the pipeline context, as the first step of every
+# building-block composition.
+apiVersion: pkg.crossplane.io/v1
+kind: Function
+metadata:
+  name: function-environment-configs
+spec:
+  package: ghcr.io/crossplane-contrib/function-environment-configs:v0.9.3

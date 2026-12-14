@@ -1,0 +1,10 @@
+# Example instance of the kubernetes-cluster building block. Not applied by
+# Flux. kubernetesVersion is optional. Outputs: status.apiServer,
+# status.oidcIssuerUrl.
+apiVersion: demo.platform/v1alpha1
+kind: KubernetesCluster
+metadata:
+  name: team-a
+  namespace: flux-test
+spec:
+  size: S

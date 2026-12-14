@@ -11,3 +11,6 @@ spec:
   clientID: ${CROSSPLANE_CLIENT_ID}
   tenantID: ${AZURE_TENANT_ID}
   subscriptionID: ${AZURE_SUBSCRIPTION_ID}
+  # The object-storage block turns shared keys off, so storage data plane
+  # calls of the provider must use Entra ID too.
+  storageUseAzureAD: true

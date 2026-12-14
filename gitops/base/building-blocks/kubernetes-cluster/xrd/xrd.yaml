@@ -1,0 +1,53 @@
+# KubernetesCluster: cloud-neutral interface for a managed Kubernetes
+# cluster. The fields follow docs/building-block-contract.md.
+apiVersion: apiextensions.crossplane.io/v2
+kind: CompositeResourceDefinition
+metadata:
+  name: kubernetesclusters.demo.platform
+spec:
+  group: demo.platform
+  names:
+    kind: KubernetesCluster
+    plural: kubernetesclusters
+  scope: Namespaced
+  versions:
+    - name: v1alpha1
+      served: true
+      referenceable: true
+      schema:
+        openAPIV3Schema:
+          type: object
+          required:
+            - spec
+          properties:
+            spec:
+              type: object
+              required:
+                - size
+              properties:
+                size:
+                  description: Preset for node size and node count.
+                  type: string
+                  enum: [S, M, L]
+                kubernetesVersion:
+                  description: >-
+                    Kubernetes version, for example 1.33. Empty means the
+                    default version of the cloud.
+                  type: string
+                  pattern: "^[0-9]+\\.[0-9]+(\\.[0-9]+)?$"
+            status:
+              type: object
+              properties:
+                apiServer:
+                  description: URL of the Kubernetes API server.
+                  type: string
+                oidcIssuerUrl:
+                  description: URL of the OIDC issuer of the cluster.
+                  type: string
+                composed:
+                  description: >-
+                    Values the composition passes between composed resources.
+                    Not part of the building block contract.
+                  type: object
+                  additionalProperties:
+                    type: string

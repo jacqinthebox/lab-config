@@ -1,0 +1,71 @@
+# Azure family members the building blocks use, not the full provider.
+# Crossplane installs provider-family-azure as their dependency.
+# Account and Container (object-storage).
+apiVersion: pkg.crossplane.io/v1
+kind: Provider
+metadata:
+  name: provider-azure-storage
+spec:
+  package: ghcr.io/crossplane-contrib/provider-azure-storage:v2.8.0
+  runtimeConfigRef:
+    name: provider-azure
+---
+# FlexibleServer, database and administrator (postgresql).
+apiVersion: pkg.crossplane.io/v1
+kind: Provider
+metadata:
+  name: provider-azure-dbforpostgresql
+spec:
+  package: ghcr.io/crossplane-contrib/provider-azure-dbforpostgresql:v2.8.0
+  runtimeConfigRef:
+    name: provider-azure
+---
+# Vault (secret-store).
+apiVersion: pkg.crossplane.io/v1
+kind: Provider
+metadata:
+  name: provider-azure-keyvault
+spec:
+  package: ghcr.io/crossplane-contrib/provider-azure-keyvault:v2.8.0
+  runtimeConfigRef:
+    name: provider-azure
+---
+# KubernetesCluster (kubernetes-cluster).
+apiVersion: pkg.crossplane.io/v1
+kind: Provider
+metadata:
+  name: provider-azure-containerservice
+spec:
+  package: ghcr.io/crossplane-contrib/provider-azure-containerservice:v2.8.0
+  runtimeConfigRef:
+    name: provider-azure
+---
+# PrivateEndpoint (object-storage, secret-store).
+apiVersion: pkg.crossplane.io/v1
+kind: Provider
+metadata:
+  name: provider-azure-network
+spec:
+  package: ghcr.io/crossplane-contrib/provider-azure-network:v2.8.0
+  runtimeConfigRef:
+    name: provider-azure
+---
+# MonitorDiagnosticSetting (every block).
+apiVersion: pkg.crossplane.io/v1
+kind: Provider
+metadata:
+  name: provider-azure-insights
+spec:
+  package: ghcr.io/crossplane-contrib/provider-azure-insights:v2.8.0
+  runtimeConfigRef:
+    name: provider-azure
+---
+# RoleAssignment (kubernetes-cluster).
+apiVersion: pkg.crossplane.io/v1
+kind: Provider
+metadata:
+  name: provider-azure-authorization
+spec:
+  package: ghcr.io/crossplane-contrib/provider-azure-authorization:v2.8.0
+  runtimeConfigRef:
+    name: provider-azure

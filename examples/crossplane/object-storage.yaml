@@ -1,0 +1,10 @@
+# Example instance of the object-storage building block. Not applied by Flux.
+# Outputs: status.endpoint, status.accountName, status.containerName,
+# status.protocol.
+apiVersion: demo.platform/v1alpha1
+kind: ObjectStorage
+metadata:
+  name: invoices
+  namespace: flux-test
+spec:
+  containerName: invoices

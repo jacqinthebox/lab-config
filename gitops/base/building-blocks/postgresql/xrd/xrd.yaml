@@ -1,0 +1,63 @@
+# PostgreSqlDatabase: cloud-neutral interface for a managed PostgreSQL
+# database. The fields follow docs/building-block-contract.md; a composition
+# per cloud owns SKUs, network and identity.
+apiVersion: apiextensions.crossplane.io/v2
+kind: CompositeResourceDefinition
+metadata:
+  name: postgresqldatabases.demo.platform
+spec:
+  group: demo.platform
+  names:
+    kind: PostgreSqlDatabase
+    plural: postgresqldatabases
+  scope: Namespaced
+  versions:
+    - name: v1alpha1
+      served: true
+      referenceable: true
+      schema:
+        openAPIV3Schema:
+          type: object
+          required:
+            - spec
+          properties:
+            spec:
+              type: object
+              required:
+                - size
+                - database
+              properties:
+                size:
+                  description: Preset for compute and storage.
+                  type: string
+                  enum: [S, M, L]
+                database:
+                  description: Name of the database.
+                  type: string
+                  maxLength: 63
+                  pattern: "^[a-z][a-z0-9_]*$"
+                backupRetentionDays:
+                  description: Backup retention in days.
+                  type: integer
+                  default: 10
+                  minimum: 7
+                  maximum: 35
+            status:
+              type: object
+              properties:
+                host:
+                  description: Host name of the database server.
+                  type: string
+                port:
+                  description: TCP port of the database server.
+                  type: integer
+                database:
+                  description: Name of the database.
+                  type: string
+                composed:
+                  description: >-
+                    Values the composition passes between composed resources.
+                    Not part of the building block contract.
+                  type: object
+                  additionalProperties:
+                    type: string

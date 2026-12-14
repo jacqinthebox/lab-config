@@ -1,0 +1,10 @@
+# Layer 3 for this cluster: the shared Azure configs (provider config, XRDs,
+# compositions) plus the platform inputs of this environment.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../common/configs/azure
+  - environment-config.yaml
+labels:
+  - pairs:
+      platform.demo/cluster: ${CLUSTER_NAME}

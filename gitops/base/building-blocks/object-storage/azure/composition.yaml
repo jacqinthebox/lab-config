@@ -1,0 +1,269 @@
+# Azure composition for ObjectStorage: storage account plus one blob
+# container, reachable only through a private endpoint in the platform
+# subnet.
+apiVersion: apiextensions.crossplane.io/v1
+kind: Composition
+metadata:
+  name: objectstorage-azure
+  labels:
+    # Selects this composition when a cluster serves more than one cloud.
+    demo.platform/cloud: azure
+spec:
+  compositeTypeRef:
+    apiVersion: demo.platform/v1alpha1
+    kind: ObjectStorage
+  mode: Pipeline
+  pipeline:
+    # Platform inputs: one EnvironmentConfig per cluster, owned by the
+    # platform team. The developer never sets these values.
+    - step: load-platform-inputs
+      functionRef:
+        name: function-environment-configs
+      input:
+        apiVersion: environmentconfigs.fn.crossplane.io/v1beta1
+        kind: Input
+        spec:
+          environmentConfigs:
+            - type: Reference
+              ref:
+                name: azure-platform
+    - step: compose-azure
+      functionRef:
+        name: function-patch-and-transform
+      input:
+        apiVersion: pt.fn.crossplane.io/v1beta1
+        kind: Resources
+        # Copy the XR identity into the environment, so one combine patch
+        # can read it together with the platform inputs.
+        environment:
+          patches:
+            - type: FromCompositeFieldPath
+              fromFieldPath: metadata.namespace
+              toFieldPath: instance.namespace
+            - type: FromCompositeFieldPath
+              fromFieldPath: metadata.name
+              toFieldPath: instance.name
+        patchSets:
+          # Azure name and Kubernetes name of the composed resources:
+          # st<first 20 hex of sha256(resourceGroup/namespace/name)>.
+          # Deterministic, so a rebuilt cluster adopts the same resources.
+          - name: name
+            patches:
+              - type: CombineFromEnvironment
+                combine:
+                  strategy: string
+                  variables:
+                    - fromFieldPath: resourceGroupName
+                    - fromFieldPath: instance.namespace
+                    - fromFieldPath: instance.name
+                  string:
+                    fmt: "%s/%s/%s"
+                toFieldPath: metadata.name
+                policy:
+                  fromFieldPath: Required
+                transforms:
+                  - type: string
+                    string:
+                      type: Convert
+                      convert: ToSha256
+                  - type: string
+                    string:
+                      type: Regexp
+                      regexp:
+                        match: "^[0-9a-f]{20}"
+                  - type: string
+                    string:
+                      type: Format
+                      fmt: "st%s"
+          - name: placement
+            patches:
+              - type: FromEnvironmentFieldPath
+                fromFieldPath: location
+                toFieldPath: spec.forProvider.location
+                policy:
+                  fromFieldPath: Required
+              - type: FromEnvironmentFieldPath
+                fromFieldPath: resourceGroupName
+                toFieldPath: spec.forProvider.resourceGroupName
+                policy:
+                  fromFieldPath: Required
+          # Platform tags, merged with the building-block tag of the base,
+          # plus the instance tag.
+          - name: tags
+            patches:
+              - type: FromEnvironmentFieldPath
+                fromFieldPath: tags
+                toFieldPath: spec.forProvider.tags
+                policy:
+                  toFieldPath: MergeObjects
+              - type: CombineFromEnvironment
+                combine:
+                  strategy: string
+                  variables:
+                    - fromFieldPath: instance.namespace
+                    - fromFieldPath: instance.name
+                  string:
+                    fmt: "%s.%s"
+                toFieldPath: spec.forProvider.tags.instance
+        resources:
+          # Baseline: Entra ID only (no shared key, no local users), no public
+          # network access, no anonymous blob access, TLS 1.2.
+          # UNVERIFIED: with public network access off, the Terraform
+          # provider's data plane checks on create and read may fail. See
+          # docs/decisions/crossplane.md, "Not verified or open".
+          - name: account
+            base:
+              apiVersion: storage.azure.m.upbound.io/v1beta1
+              kind: Account
+              metadata:
+                annotations:
+                  # Constant output, see the port annotation in postgresql.
+                  demo.platform/protocol: azureBlob
+              spec:
+                forProvider:
+                  accountKind: StorageV2
+                  accountTier: Standard
+                  accountReplicationType: LRS
+                  minTlsVersion: TLS1_2
+                  httpsTrafficOnlyEnabled: true
+                  publicNetworkAccessEnabled: false
+                  sharedAccessKeyEnabled: false
+                  defaultToOauthAuthentication: true
+                  localUserEnabled: false
+                  allowNestedItemsToBePublic: false
+                  tags:
+                    building-block: object-storage
+            patches:
+              - type: PatchSet
+                patchSetName: name
+              - type: PatchSet
+                patchSetName: placement
+              - type: PatchSet
+                patchSetName: tags
+              - type: ToCompositeFieldPath
+                fromFieldPath: status.atProvider.primaryBlobEndpoint
+                toFieldPath: status.endpoint
+              - type: ToCompositeFieldPath
+                fromFieldPath: metadata.annotations[crossplane.io/external-name]
+                toFieldPath: status.accountName
+              - type: ToCompositeFieldPath
+                fromFieldPath: metadata.annotations[demo.platform/protocol]
+                toFieldPath: status.protocol
+              - type: ToCompositeFieldPath
+                fromFieldPath: status.atProvider.id
+                toFieldPath: status.composed.accountId
+          # The container. storageAccountId keeps the provider on the Azure
+          # Resource Manager API; storageAccountName would need the data plane.
+          - name: container
+            base:
+              apiVersion: storage.azure.m.upbound.io/v1beta1
+              kind: Container
+              spec:
+                forProvider:
+                  containerAccessType: private
+                  storageAccountIdSelector:
+                    matchControllerRef: true
+            patches:
+              - type: PatchSet
+                patchSetName: name
+              - type: FromCompositeFieldPath
+                fromFieldPath: spec.containerName
+                toFieldPath: metadata.annotations[crossplane.io/external-name]
+                policy:
+                  fromFieldPath: Required
+              - type: ToCompositeFieldPath
+                fromFieldPath: metadata.annotations[crossplane.io/external-name]
+                toFieldPath: status.containerName
+          # Private access through the platform subnet and the central
+          # private DNS zone. The block creates neither of them.
+          - name: private-endpoint
+            base:
+              apiVersion: network.azure.m.upbound.io/v1beta1
+              kind: PrivateEndpoint
+              spec:
+                forProvider:
+                  privateServiceConnection:
+                    name: blob
+                    isManualConnection: false
+                    subresourceNames:
+                      - blob
+                  privateDnsZoneGroup:
+                    name: default
+                  tags:
+                    building-block: object-storage
+            patches:
+              - type: CombineFromEnvironment
+                combine:
+                  strategy: string
+                  variables:
+                    - fromFieldPath: resourceGroupName
+                    - fromFieldPath: instance.namespace
+                    - fromFieldPath: instance.name
+                  string:
+                    fmt: "%s/%s/%s"
+                toFieldPath: metadata.name
+                policy:
+                  fromFieldPath: Required
+                transforms:
+                  - type: string
+                    string:
+                      type: Convert
+                      convert: ToSha256
+                  - type: string
+                    string:
+                      type: Regexp
+                      regexp:
+                        match: "^[0-9a-f]{20}"
+                  - type: string
+                    string:
+                      type: Format
+                      fmt: "pep-st%s"
+              - type: PatchSet
+                patchSetName: placement
+              - type: PatchSet
+                patchSetName: tags
+              - type: FromEnvironmentFieldPath
+                fromFieldPath: network.privateEndpointSubnetId
+                toFieldPath: spec.forProvider.subnetId
+                policy:
+                  fromFieldPath: Required
+              - type: FromEnvironmentFieldPath
+                fromFieldPath: network.blobPrivateDnsZoneId
+                toFieldPath: spec.forProvider.privateDnsZoneGroup.privateDnsZoneIds[0]
+                policy:
+                  fromFieldPath: Required
+              - type: FromCompositeFieldPath
+                fromFieldPath: status.composed.accountId
+                toFieldPath: spec.forProvider.privateServiceConnection.privateConnectionResourceId
+                policy:
+                  fromFieldPath: Required
+          # Blob logs live on the blob service, not on the account.
+          - name: diagnostics
+            base:
+              apiVersion: insights.azure.m.upbound.io/v1beta1
+              kind: MonitorDiagnosticSetting
+              spec:
+                forProvider:
+                  name: platform-logs
+                  enabledLog:
+                    - category: StorageRead
+                    - category: StorageWrite
+                    - category: StorageDelete
+            patches:
+              - type: PatchSet
+                patchSetName: name
+              - type: FromCompositeFieldPath
+                fromFieldPath: status.composed.accountId
+                toFieldPath: spec.forProvider.targetResourceId
+                policy:
+                  fromFieldPath: Required
+                transforms:
+                  - type: string
+                    string:
+                      type: Format
+                      fmt: "%s/blobServices/default"
+              - type: FromEnvironmentFieldPath
+                fromFieldPath: logAnalyticsWorkspaceId
+                toFieldPath: spec.forProvider.logAnalyticsWorkspaceId
+                policy:
+                  fromFieldPath: Required

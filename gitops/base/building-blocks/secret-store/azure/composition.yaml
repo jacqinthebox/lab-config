@@ -1,0 +1,228 @@
+# Azure composition for SecretStore: Key Vault with Azure RBAC, reachable
+# only through a private endpoint in the platform subnet.
+apiVersion: apiextensions.crossplane.io/v1
+kind: Composition
+metadata:
+  name: secretstore-azure
+  labels:
+    # Selects this composition when a cluster serves more than one cloud.
+    demo.platform/cloud: azure
+spec:
+  compositeTypeRef:
+    apiVersion: demo.platform/v1alpha1
+    kind: SecretStore
+  mode: Pipeline
+  pipeline:
+    # Platform inputs: one EnvironmentConfig per cluster, owned by the
+    # platform team. The developer never sets these values.
+    - step: load-platform-inputs
+      functionRef:
+        name: function-environment-configs
+      input:
+        apiVersion: environmentconfigs.fn.crossplane.io/v1beta1
+        kind: Input
+        spec:
+          environmentConfigs:
+            - type: Reference
+              ref:
+                name: azure-platform
+    - step: compose-azure
+      functionRef:
+        name: function-patch-and-transform
+      input:
+        apiVersion: pt.fn.crossplane.io/v1beta1
+        kind: Resources
+        # Copy the XR identity into the environment, so one combine patch
+        # can read it together with the platform inputs.
+        environment:
+          patches:
+            - type: FromCompositeFieldPath
+              fromFieldPath: metadata.namespace
+              toFieldPath: instance.namespace
+            - type: FromCompositeFieldPath
+              fromFieldPath: metadata.name
+              toFieldPath: instance.name
+        patchSets:
+          # Azure name and Kubernetes name of the composed resources:
+          # kv-<first 20 hex of sha256(resourceGroup/namespace/name)>.
+          # Deterministic, so a rebuilt cluster adopts the same resources.
+          - name: name
+            patches:
+              - type: CombineFromEnvironment
+                combine:
+                  strategy: string
+                  variables:
+                    - fromFieldPath: resourceGroupName
+                    - fromFieldPath: instance.namespace
+                    - fromFieldPath: instance.name
+                  string:
+                    fmt: "%s/%s/%s"
+                toFieldPath: metadata.name
+                policy:
+                  fromFieldPath: Required
+                transforms:
+                  - type: string
+                    string:
+                      type: Convert
+                      convert: ToSha256
+                  - type: string
+                    string:
+                      type: Regexp
+                      regexp:
+                        match: "^[0-9a-f]{20}"
+                  - type: string
+                    string:
+                      type: Format
+                      fmt: "kv-%s"
+          - name: placement
+            patches:
+              - type: FromEnvironmentFieldPath
+                fromFieldPath: location
+                toFieldPath: spec.forProvider.location
+                policy:
+                  fromFieldPath: Required
+              - type: FromEnvironmentFieldPath
+                fromFieldPath: resourceGroupName
+                toFieldPath: spec.forProvider.resourceGroupName
+                policy:
+                  fromFieldPath: Required
+          # Platform tags, merged with the building-block tag of the base,
+          # plus the instance tag.
+          - name: tags
+            patches:
+              - type: FromEnvironmentFieldPath
+                fromFieldPath: tags
+                toFieldPath: spec.forProvider.tags
+                policy:
+                  toFieldPath: MergeObjects
+              - type: CombineFromEnvironment
+                combine:
+                  strategy: string
+                  variables:
+                    - fromFieldPath: instance.namespace
+                    - fromFieldPath: instance.name
+                  string:
+                    fmt: "%s.%s"
+                toFieldPath: spec.forProvider.tags.instance
+        resources:
+          # Baseline: Azure RBAC instead of access policies, no public network
+          # access, purge protection.
+          - name: vault
+            base:
+              apiVersion: keyvault.azure.m.upbound.io/v1beta1
+              kind: Vault
+              spec:
+                forProvider:
+                  skuName: standard
+                  rbacAuthorizationEnabled: true
+                  publicNetworkAccessEnabled: false
+                  purgeProtectionEnabled: true
+                  tags:
+                    building-block: secret-store
+            patches:
+              - type: PatchSet
+                patchSetName: name
+              - type: PatchSet
+                patchSetName: placement
+              - type: PatchSet
+                patchSetName: tags
+              - type: FromEnvironmentFieldPath
+                fromFieldPath: tenantId
+                toFieldPath: spec.forProvider.tenantId
+                policy:
+                  fromFieldPath: Required
+              - type: ToCompositeFieldPath
+                fromFieldPath: status.atProvider.vaultUri
+                toFieldPath: status.vaultUri
+              - type: ToCompositeFieldPath
+                fromFieldPath: metadata.annotations[crossplane.io/external-name]
+                toFieldPath: status.name
+              - type: ToCompositeFieldPath
+                fromFieldPath: status.atProvider.id
+                toFieldPath: status.composed.vaultId
+          # Private access through the platform subnet and the central
+          # private DNS zone. The block creates neither of them.
+          - name: private-endpoint
+            base:
+              apiVersion: network.azure.m.upbound.io/v1beta1
+              kind: PrivateEndpoint
+              spec:
+                forProvider:
+                  privateServiceConnection:
+                    name: vault
+                    isManualConnection: false
+                    subresourceNames:
+                      - vault
+                  privateDnsZoneGroup:
+                    name: default
+                  tags:
+                    building-block: secret-store
+            patches:
+              - type: CombineFromEnvironment
+                combine:
+                  strategy: string
+                  variables:
+                    - fromFieldPath: resourceGroupName
+                    - fromFieldPath: instance.namespace
+                    - fromFieldPath: instance.name
+                  string:
+                    fmt: "%s/%s/%s"
+                toFieldPath: metadata.name
+                policy:
+                  fromFieldPath: Required
+                transforms:
+                  - type: string
+                    string:
+                      type: Convert
+                      convert: ToSha256
+                  - type: string
+                    string:
+                      type: Regexp
+                      regexp:
+                        match: "^[0-9a-f]{20}"
+                  - type: string
+                    string:
+                      type: Format
+                      fmt: "pep-kv-%s"
+              - type: PatchSet
+                patchSetName: placement
+              - type: PatchSet
+                patchSetName: tags
+              - type: FromEnvironmentFieldPath
+                fromFieldPath: network.privateEndpointSubnetId
+                toFieldPath: spec.forProvider.subnetId
+                policy:
+                  fromFieldPath: Required
+              - type: FromEnvironmentFieldPath
+                fromFieldPath: network.vaultPrivateDnsZoneId
+                toFieldPath: spec.forProvider.privateDnsZoneGroup.privateDnsZoneIds[0]
+                policy:
+                  fromFieldPath: Required
+              - type: FromCompositeFieldPath
+                fromFieldPath: status.composed.vaultId
+                toFieldPath: spec.forProvider.privateServiceConnection.privateConnectionResourceId
+                policy:
+                  fromFieldPath: Required
+          # Audit logs to the platform Log Analytics workspace.
+          - name: diagnostics
+            base:
+              apiVersion: insights.azure.m.upbound.io/v1beta1
+              kind: MonitorDiagnosticSetting
+              spec:
+                forProvider:
+                  name: platform-logs
+                  enabledLog:
+                    - category: AuditEvent
+            patches:
+              - type: PatchSet
+                patchSetName: name
+              - type: FromCompositeFieldPath
+                fromFieldPath: status.composed.vaultId
+                toFieldPath: spec.forProvider.targetResourceId
+                policy:
+                  fromFieldPath: Required
+              - type: FromEnvironmentFieldPath
+                fromFieldPath: logAnalyticsWorkspaceId
+                toFieldPath: spec.forProvider.logAnalyticsWorkspaceId
+                policy:
+                  fromFieldPath: Required

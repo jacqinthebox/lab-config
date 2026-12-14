@@ -1,0 +1,38 @@
+# SecretStore: cloud-neutral interface for a managed secret store. The
+# contract defines no developer inputs; an empty spec is valid.
+apiVersion: apiextensions.crossplane.io/v2
+kind: CompositeResourceDefinition
+metadata:
+  name: secretstores.demo.platform
+spec:
+  group: demo.platform
+  names:
+    kind: SecretStore
+    plural: secretstores
+  scope: Namespaced
+  versions:
+    - name: v1alpha1
+      served: true
+      referenceable: true
+      schema:
+        openAPIV3Schema:
+          type: object
+          properties:
+            spec:
+              type: object
+            status:
+              type: object
+              properties:
+                vaultUri:
+                  description: URL of the secret store.
+                  type: string
+                name:
+                  description: Name of the secret store.
+                  type: string
+                composed:
+                  description: >-
+                    Values the composition passes between composed resources.
+                    Not part of the building block contract.
+                  type: object
+                  additionalProperties:
+                    type: string

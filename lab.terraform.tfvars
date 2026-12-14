@@ -19,16 +19,28 @@ gitops = {
   layers = [
     { name = "controllers", path = "common/controllers", timeout = 600 },
     { name = "providers", path = "common/providers/azure", depends_on = ["controllers"], timeout = 600 },
-    { name = "configs", path = "common/configs/azure", depends_on = ["providers"] },
+    # The cluster overlay includes common/configs/azure and adds the platform
+    # inputs (EnvironmentConfig) of this environment.
+    { name = "configs", path = "aks-lab-dev-we-01/configs", depends_on = ["providers"] },
     { name = "apps", path = "aks-lab-dev-we-01/apps", depends_on = ["configs"] },
   ]
 }
 
+# One identity for all Crossplane Azure providers. They share the service
+# account provider-azure (gitops/base/providers/crossplane/azure).
+# Contributor: no built-in role manages PostgreSQL Flexible Server, so the
+# narrower per-service roles cannot cover all four building blocks.
+# Role Based Access Control Administrator: the kubernetes-cluster block
+# assigns Network Contributor on the node subnet to the cluster identity.
+# See docs/decisions/crossplane.md.
 workload_identity_bindings = {
   crossplane = {
-    namespace            = "crossplane-system"
-    service_account      = "provider-azure-storage"
-    flux_substitution    = "CROSSPLANE_CLIENT_ID"
-    resource_group_roles = ["Storage Account Contributor"]
+    namespace         = "crossplane-system"
+    service_account   = "provider-azure"
+    flux_substitution = "CROSSPLANE_CLIENT_ID"
+    resource_group_roles = [
+      "Contributor",
+      "Role Based Access Control Administrator",
+    ]
   }
 }

@@ -1,0 +1,55 @@
+# ObjectStorage: cloud-neutral interface for an object store with one
+# container (bucket). The fields follow docs/building-block-contract.md.
+apiVersion: apiextensions.crossplane.io/v2
+kind: CompositeResourceDefinition
+metadata:
+  name: objectstorages.demo.platform
+spec:
+  group: demo.platform
+  names:
+    kind: ObjectStorage
+    plural: objectstorages
+  scope: Namespaced
+  versions:
+    - name: v1alpha1
+      served: true
+      referenceable: true
+      schema:
+        openAPIV3Schema:
+          type: object
+          required:
+            - spec
+          properties:
+            spec:
+              type: object
+              required:
+                - containerName
+              properties:
+                containerName:
+                  description: Name of the container (bucket).
+                  type: string
+                  minLength: 3
+                  maxLength: 63
+                  pattern: "^[a-z0-9]([a-z0-9-]*[a-z0-9])?$"
+            status:
+              type: object
+              properties:
+                endpoint:
+                  description: URL of the object storage endpoint.
+                  type: string
+                accountName:
+                  description: Name of the storage account that holds the container.
+                  type: string
+                containerName:
+                  description: Name of the container (bucket).
+                  type: string
+                protocol:
+                  description: API the endpoint speaks, for example azureBlob.
+                  type: string
+                composed:
+                  description: >-
+                    Values the composition passes between composed resources.
+                    Not part of the building block contract.
+                  type: object
+                  additionalProperties:
+                    type: string

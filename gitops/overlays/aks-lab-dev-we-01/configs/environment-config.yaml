@@ -1,0 +1,31 @@
+# Platform inputs for the building blocks on this cluster, as defined in
+# docs/building-block-contract.md. The platform team owns this file; a
+# developer never sets these values. The compositions load it by name.
+#
+# The lab stack creates the resource group, the node subnet and the Log
+# Analytics workspace. It does NOT create the PostgreSQL subnet, the private
+# endpoint subnet or the private DNS zones: create them first and check the
+# names below. The admin group object ID is a placeholder.
+apiVersion: apiextensions.crossplane.io/v1beta1
+kind: EnvironmentConfig
+metadata:
+  name: azure-platform
+data:
+  location: westeurope
+  resourceGroupName: rg-lab-dev-we-01
+  tenantId: ${AZURE_TENANT_ID}
+  tags:
+    purpose: lab
+    environment: dev
+  logAnalyticsWorkspaceId: /subscriptions/${AZURE_SUBSCRIPTION_ID}/resourceGroups/rg-lab-dev-we-01/providers/Microsoft.OperationalInsights/workspaces/log-lab-dev-we-01
+  adminGroup:
+    objectId: 00000000-0000-0000-0000-000000000000
+    principalName: grp-lab-platform-admins
+  network:
+    # One subnet, delegated to Microsoft.DBforPostgreSQL/flexibleServers.
+    postgresSubnetId: /subscriptions/${AZURE_SUBSCRIPTION_ID}/resourceGroups/rg-lab-dev-we-01/providers/Microsoft.Network/virtualNetworks/vnet-lab-dev-we-01/subnets/snet-postgres-lab-dev-we-01
+    postgresPrivateDnsZoneId: /subscriptions/${AZURE_SUBSCRIPTION_ID}/resourceGroups/rg-lab-dev-we-01/providers/Microsoft.Network/privateDnsZones/privatelink.postgres.database.azure.com
+    privateEndpointSubnetId: /subscriptions/${AZURE_SUBSCRIPTION_ID}/resourceGroups/rg-lab-dev-we-01/providers/Microsoft.Network/virtualNetworks/vnet-lab-dev-we-01/subnets/snet-private-endpoints-lab-dev-we-01
+    blobPrivateDnsZoneId: /subscriptions/${AZURE_SUBSCRIPTION_ID}/resourceGroups/rg-lab-dev-we-01/providers/Microsoft.Network/privateDnsZones/privatelink.blob.core.windows.net
+    vaultPrivateDnsZoneId: /subscriptions/${AZURE_SUBSCRIPTION_ID}/resourceGroups/rg-lab-dev-we-01/providers/Microsoft.Network/privateDnsZones/privatelink.vaultcore.azure.net
+    nodeSubnetId: /subscriptions/${AZURE_SUBSCRIPTION_ID}/resourceGroups/rg-lab-dev-we-01/providers/Microsoft.Network/virtualNetworks/vnet-lab-dev-we-01/subnets/snet-nodes-lab-dev-we-01

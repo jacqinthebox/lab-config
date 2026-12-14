@@ -1,0 +1,280 @@
+# Azure composition for KubernetesCluster: private AKS cluster with Entra ID
+# and Azure RBAC, nodes in the platform node subnet.
+apiVersion: apiextensions.crossplane.io/v1
+kind: Composition
+metadata:
+  name: kubernetescluster-azure
+  labels:
+    # Selects this composition when a cluster serves more than one cloud.
+    demo.platform/cloud: azure
+spec:
+  compositeTypeRef:
+    apiVersion: demo.platform/v1alpha1
+    kind: KubernetesCluster
+  mode: Pipeline
+  pipeline:
+    # Platform inputs: one EnvironmentConfig per cluster, owned by the
+    # platform team. The developer never sets these values.
+    - step: load-platform-inputs
+      functionRef:
+        name: function-environment-configs
+      input:
+        apiVersion: environmentconfigs.fn.crossplane.io/v1beta1
+        kind: Input
+        spec:
+          environmentConfigs:
+            - type: Reference
+              ref:
+                name: azure-platform
+    - step: compose-azure
+      functionRef:
+        name: function-patch-and-transform
+      input:
+        apiVersion: pt.fn.crossplane.io/v1beta1
+        kind: Resources
+        # Copy the XR identity into the environment, so one combine patch
+        # can read it together with the platform inputs.
+        environment:
+          patches:
+            - type: FromCompositeFieldPath
+              fromFieldPath: metadata.namespace
+              toFieldPath: instance.namespace
+            - type: FromCompositeFieldPath
+              fromFieldPath: metadata.name
+              toFieldPath: instance.name
+        patchSets:
+          # Azure name and Kubernetes name of the composed resources:
+          # aks-<first 20 hex of sha256(resourceGroup/namespace/name)>.
+          # Deterministic, so a rebuilt cluster adopts the same resources.
+          - name: name
+            patches:
+              - type: CombineFromEnvironment
+                combine:
+                  strategy: string
+                  variables:
+                    - fromFieldPath: resourceGroupName
+                    - fromFieldPath: instance.namespace
+                    - fromFieldPath: instance.name
+                  string:
+                    fmt: "%s/%s/%s"
+                toFieldPath: metadata.name
+                policy:
+                  fromFieldPath: Required
+                transforms:
+                  - type: string
+                    string:
+                      type: Convert
+                      convert: ToSha256
+                  - type: string
+                    string:
+                      type: Regexp
+                      regexp:
+                        match: "^[0-9a-f]{20}"
+                  - type: string
+                    string:
+                      type: Format
+                      fmt: "aks-%s"
+          - name: placement
+            patches:
+              - type: FromEnvironmentFieldPath
+                fromFieldPath: location
+                toFieldPath: spec.forProvider.location
+                policy:
+                  fromFieldPath: Required
+              - type: FromEnvironmentFieldPath
+                fromFieldPath: resourceGroupName
+                toFieldPath: spec.forProvider.resourceGroupName
+                policy:
+                  fromFieldPath: Required
+          # Platform tags, merged with the building-block tag of the base,
+          # plus the instance tag.
+          - name: tags
+            patches:
+              - type: FromEnvironmentFieldPath
+                fromFieldPath: tags
+                toFieldPath: spec.forProvider.tags
+                policy:
+                  toFieldPath: MergeObjects
+              - type: CombineFromEnvironment
+                combine:
+                  strategy: string
+                  variables:
+                    - fromFieldPath: instance.namespace
+                    - fromFieldPath: instance.name
+                  string:
+                    fmt: "%s.%s"
+                toFieldPath: spec.forProvider.tags.instance
+        resources:
+          # Baseline: private API server, Entra ID with Azure RBAC, no local
+          # accounts, OIDC issuer and workload identity on. Azure CNI overlay
+          # keeps pod addresses out of the platform subnet.
+          - name: cluster
+            base:
+              apiVersion: containerservice.azure.m.upbound.io/v1beta1
+              kind: KubernetesCluster
+              spec:
+                forProvider:
+                  identity:
+                    type: SystemAssigned
+                  privateClusterEnabled: true
+                  # The contract has no DNS zone for the API server and a
+                  # block must not create one. None plus the public FQDN
+                  # resolves the private address through public DNS.
+                  privateDnsZoneId: None
+                  privateClusterPublicFqdnEnabled: true
+                  localAccountDisabled: true
+                  azureActiveDirectoryRoleBasedAccessControl:
+                    azureRbacEnabled: true
+                  oidcIssuerEnabled: true
+                  workloadIdentityEnabled: true
+                  defaultNodePool:
+                    name: system
+                    # Lets Azure replace the pool when spec.size changes.
+                    temporaryNameForRotation: systemtmp
+                  networkProfile:
+                    networkPlugin: azure
+                    networkPluginMode: overlay
+                  tags:
+                    building-block: kubernetes-cluster
+            patches:
+              - type: PatchSet
+                patchSetName: name
+              - type: PatchSet
+                patchSetName: placement
+              - type: PatchSet
+                patchSetName: tags
+              - type: CombineFromEnvironment
+                combine:
+                  strategy: string
+                  variables:
+                    - fromFieldPath: resourceGroupName
+                    - fromFieldPath: instance.namespace
+                    - fromFieldPath: instance.name
+                  string:
+                    fmt: "%s/%s/%s"
+                toFieldPath: spec.forProvider.dnsPrefix
+                policy:
+                  fromFieldPath: Required
+                transforms:
+                  - type: string
+                    string:
+                      type: Convert
+                      convert: ToSha256
+                  - type: string
+                    string:
+                      type: Regexp
+                      regexp:
+                        match: "^[0-9a-f]{20}"
+                  - type: string
+                    string:
+                      type: Format
+                      fmt: "aks-%s"
+              - type: FromEnvironmentFieldPath
+                fromFieldPath: network.nodeSubnetId
+                toFieldPath: spec.forProvider.defaultNodePool.vnetSubnetId
+                policy:
+                  fromFieldPath: Required
+              - type: FromEnvironmentFieldPath
+                fromFieldPath: tenantId
+                toFieldPath: spec.forProvider.azureActiveDirectoryRoleBasedAccessControl.tenantId
+                policy:
+                  fromFieldPath: Required
+              - type: FromEnvironmentFieldPath
+                fromFieldPath: adminGroup.objectId
+                toFieldPath: spec.forProvider.azureActiveDirectoryRoleBasedAccessControl.adminGroupObjectIds[0]
+                policy:
+                  fromFieldPath: Required
+              # UNVERIFIED: VM size names and their availability per region.
+              - type: FromCompositeFieldPath
+                fromFieldPath: spec.size
+                toFieldPath: spec.forProvider.defaultNodePool.vmSize
+                transforms:
+                  - type: map
+                    map:
+                      S: Standard_D2s_v5
+                      M: Standard_D4s_v5
+                      L: Standard_D8s_v5
+              - type: FromCompositeFieldPath
+                fromFieldPath: spec.size
+                toFieldPath: spec.forProvider.defaultNodePool.nodeCount
+                transforms:
+                  - type: map
+                    map:
+                      S: "1"
+                      M: "3"
+                      L: "3"
+                  - type: convert
+                    convert:
+                      toType: int64
+              - type: FromCompositeFieldPath
+                fromFieldPath: spec.kubernetesVersion
+                toFieldPath: spec.forProvider.kubernetesVersion
+              # UNVERIFIED: that atProvider.fqdn holds the public FQDN of a
+              # private cluster. The alternative field is privateFqdn.
+              - type: ToCompositeFieldPath
+                fromFieldPath: status.atProvider.fqdn
+                toFieldPath: status.apiServer
+                transforms:
+                  - type: string
+                    string:
+                      type: Format
+                      fmt: "https://%s:443"
+              - type: ToCompositeFieldPath
+                fromFieldPath: status.atProvider.oidcIssuerUrl
+                toFieldPath: status.oidcIssuerUrl
+              - type: ToCompositeFieldPath
+                fromFieldPath: status.atProvider.id
+                toFieldPath: status.composed.clusterId
+              - type: ToCompositeFieldPath
+                fromFieldPath: status.atProvider.identity.principalId
+                toFieldPath: status.composed.clusterPrincipalId
+          # The cluster identity must join the node subnet, or load balancers
+          # fail. A system-assigned identity exists only after the cluster
+          # does, so the role assignment follows the cluster.
+          # UNVERIFIED: that an assignment after creation is enough; Microsoft
+          # documents a user-assigned identity for non-CLI clients.
+          - name: subnet-access
+            base:
+              apiVersion: authorization.azure.m.upbound.io/v1beta1
+              kind: RoleAssignment
+              spec:
+                forProvider:
+                  roleDefinitionName: Network Contributor
+                  principalType: ServicePrincipal
+            patches:
+              - type: PatchSet
+                patchSetName: name
+              - type: FromEnvironmentFieldPath
+                fromFieldPath: network.nodeSubnetId
+                toFieldPath: spec.forProvider.scope
+                policy:
+                  fromFieldPath: Required
+              - type: FromCompositeFieldPath
+                fromFieldPath: status.composed.clusterPrincipalId
+                toFieldPath: spec.forProvider.principalId
+                policy:
+                  fromFieldPath: Required
+          # Audit logs to the platform Log Analytics workspace.
+          - name: diagnostics
+            base:
+              apiVersion: insights.azure.m.upbound.io/v1beta1
+              kind: MonitorDiagnosticSetting
+              spec:
+                forProvider:
+                  name: platform-logs
+                  enabledLog:
+                    - category: kube-audit-admin
+                    - category: guard
+            patches:
+              - type: PatchSet
+                patchSetName: name
+              - type: FromCompositeFieldPath
+                fromFieldPath: status.composed.clusterId
+                toFieldPath: spec.forProvider.targetResourceId
+                policy:
+                  fromFieldPath: Required
+              - type: FromEnvironmentFieldPath
+                fromFieldPath: logAnalyticsWorkspaceId
+                toFieldPath: spec.forProvider.logAnalyticsWorkspaceId
+                policy:
+                  fromFieldPath: Required

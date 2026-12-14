@@ -1,0 +1,11 @@
+# Example instance of the postgresql building block. Not applied by Flux.
+# Outputs: status.host, status.port, status.database.
+apiVersion: demo.platform/v1alpha1
+kind: PostgreSqlDatabase
+metadata:
+  name: orders
+  namespace: flux-test
+spec:
+  size: S
+  database: orders
+  backupRetentionDays: 10
