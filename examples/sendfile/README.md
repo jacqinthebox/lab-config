@@ -20,8 +20,9 @@ which part of the chain works.
 
 ## Files
 
-- `src/backend/`: the backend. A JSON API over Dapr, standard library
-  only. `dapr.py` is the sidecar client, `main.py` the server.
+- `src/backend/`: the backend. A FastAPI JSON API over Dapr.
+  `dapr.py` is the sidecar client, `main.py` the server,
+  `requirements.txt` pins the two dependencies.
 - `src/ui/`: the UI. Static HTML, CSS and JavaScript. It talks only to
   the backend API.
 - `src/Dockerfile`: builds backend and UI into one image.
