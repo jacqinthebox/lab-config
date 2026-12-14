@@ -1,0 +1,89 @@
+# Dapr components for sendfile.
+#
+# The app talks to these component names only. Who applies them differs
+# per scenario:
+#
+# - Scenario A (Crossplane): the platform applies these manifests with
+#   Flux, next to the Crossplane resources in examples/crossplane/.
+# - Scenario B and C (Radius): the legacy Applications.Dapr resources in
+#   app.bicep create the state store and the secret store. The blob
+#   binding has no Radius type, so this binding stays a Kubernetes
+#   component that the platform applies.
+#
+# Every placeholder below is a platform input, never a developer input.
+# Secrets use secretKeyRef against the Key Vault secret store, so no
+# secret material lands in these files.
+---
+apiVersion: dapr.io/v1alpha1
+kind: Component
+metadata:
+  name: files
+  namespace: placeholder
+spec:
+  type: bindings.azure.blobstorage
+  version: v1
+  metadata:
+    # Entra ID through workload identity. Replace the client id with the
+    # federated identity of the workload.
+    - name: accountName
+      value: storageaccountnameplaceholder
+    - name: azureClientId
+      value: 00000000-0000-0000-0000-000000000000
+    - name: azureTenantId
+      value: 00000000-0000-0000-0000-000000000000
+    # Key-based fallback. The key lives in Key Vault, the sidecar reads
+    # it through the secretstore component:
+    # - name: accountKey
+    #   secretKeyRef:
+    #     name: storage-account-key
+    #     key: accountKey
+    #   auth:
+    #     secretStore: secretstore
+    - name: containerName
+      value: sendfile
+    # The app sends base64 text, so the binding decodes it.
+    - name: decodeBase64
+      value: "true"
+    - name: direction
+      value: "output"
+  scopes:
+    - sendfile
+---
+apiVersion: dapr.io/v1alpha1
+kind: Component
+metadata:
+  name: statestore
+  namespace: placeholder
+spec:
+  type: state.postgresql
+  # v2 is the current generation of the component.
+  version: v2
+  metadata:
+    # The connection string lives in Key Vault as secret pg-credentials,
+    # key connectionString.
+    - name: connectionString
+      secretKeyRef:
+        name: pg-credentials
+        key: connectionString
+      auth:
+        secretStore: secretstore
+  scopes:
+    - sendfile
+---
+apiVersion: dapr.io/v1alpha1
+kind: Component
+metadata:
+  name: secretstore
+  namespace: placeholder
+spec:
+  type: secretstores.azure.keyvault
+  version: v1
+  metadata:
+    # This vault is the Key Vault of the secret-store building block.
+    - name: vaultName
+      value: keyvaultnameplaceholder
+    # Entra ID through workload identity on AKS.
+    - name: azureClientId
+      value: 00000000-0000-0000-0000-000000000000
+  scopes:
+    - sendfile

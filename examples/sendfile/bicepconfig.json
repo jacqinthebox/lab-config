@@ -1,0 +1,9 @@
+{
+  "_comment": "Digest of the tag edge of ghcr.io/radius-project/bicep-types-radius on 2026-12-14. Built from radius-project/radius commit f30f4c8c1accb512573d6f9532b2c6c2865c16ce. To follow the moving tag, use br:ghcr.io/radius-project/bicep-types-radius:edge",
+  "experimentalFeaturesEnabled": {
+    "ociEnabled": true
+  },
+  "extensions": {
+    "radius": "br:ghcr.io/radius-project/bicep-types-radius@sha256:08c7f57d6a36eed14aa7f6c68f5fdd871aebc1895e02a29e107719f3a73aedce"
+  }
+}
