@@ -23,7 +23,7 @@ patches:
         value: crossplane
       - op: replace
         path: /spec/chart/spec/version
-        value: 2.4.3
+        value: 2.5.0
       - op: replace
         path: /spec/chart/spec/sourceRef/name
         value: crossplane-stable

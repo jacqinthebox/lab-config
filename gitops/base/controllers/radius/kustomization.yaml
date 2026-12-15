@@ -6,11 +6,6 @@ resources:
   - flux-source-access.yaml
   - ../../primitives/helm-release
 patches:
-  # storageNamespace: the rad CLI looks for the Helm release in radius-system.
-  # Flux stores it in the HelmRelease's namespace (flux-system) otherwise.
-  # azureWorkloadIdentity: pods get an Entra token through the AKS workload
-  # identity webhook. The identity is registered with
-  # rad credential register azure wi.
   - target:
       kind: HelmRelease
       name: placeholder

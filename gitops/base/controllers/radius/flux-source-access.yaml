@@ -1,9 +1,3 @@
-# LAB, permissive on purpose: allow all ingress into flux-system. The Radius
-# controller (Radius GitOps) downloads Git artifacts from the Flux
-# source-controller, and the AKS Flux extension only allows ingress from
-# flux-system itself (policy allow-egress). NetworkPolicies add up, so this
-# opens flux-system to every namespace.
-# To do: narrow to radius-system -> app=source-controller, TCP 9090.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:

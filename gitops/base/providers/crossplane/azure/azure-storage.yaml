@@ -1,5 +1,3 @@
-# Only the storage family member, not the full Azure provider (hundreds of CRDs).
-# Crossplane installs provider-family-azure as its dependency.
 apiVersion: pkg.crossplane.io/v1
 kind: Provider
 metadata:
@@ -9,9 +7,6 @@ spec:
   runtimeConfigRef:
     name: provider-azure-storage
 ---
-# Workload identity: a fixed service account name (the federated credential
-# subject in the composition repo matches it) and the webhook label that
-# injects the token file into the pod.
 apiVersion: pkg.crossplane.io/v1beta1
 kind: DeploymentRuntimeConfig
 metadata:

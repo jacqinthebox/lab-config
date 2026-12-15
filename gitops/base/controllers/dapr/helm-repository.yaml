@@ -1,4 +1,3 @@
-# Dapr runtime (portable building block APIs for apps: state, pub/sub, bindings).
 apiVersion: source.toolkit.fluxcd.io/v1
 kind: HelmRepository
 metadata:

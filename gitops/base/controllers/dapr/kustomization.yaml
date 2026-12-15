@@ -4,9 +4,8 @@ resources:
   - namespace.yaml
   - helm-repository.yaml
   - ../../primitives/helm-release
+
 patches:
-  # 1.18.9 rather than 1.19.0: the latest patch of the previous minor, not a
-  # release of a week old, for a demo.
   - target:
       kind: HelmRelease
       name: placeholder
@@ -25,7 +24,7 @@ patches:
         value: dapr
       - op: replace
         path: /spec/chart/spec/version
-        value: 1.18.9
+        value: 1.19.3
       - op: replace
         path: /spec/chart/spec/sourceRef/name
         value: dapr

@@ -8,6 +8,7 @@ resources:
   - ../../../base/controllers/crossplane
   - ../../../base/controllers/radius
   - ../../../base/controllers/dapr
+  - ../../../base/controllers/external-secrets
 labels:
   - pairs:
       platform.demo/cluster: ${CLUSTER_NAME}

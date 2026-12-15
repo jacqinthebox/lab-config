@@ -1,0 +1,13 @@
+replicaCount: 1
+
+installCRDs: true
+
+webhook:
+  create: true
+
+certController:
+  create: true
+
+metrics:
+  service:
+    enabled: false
