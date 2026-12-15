@@ -32,7 +32,7 @@ patches:
         value: radius
       - op: replace
         path: /spec/chart/spec/version
-        value: 0.62.0
+        value: 0.42.42-dev
       - op: replace
         path: /spec/chart/spec/sourceRef/name
         value: radius
@@ -42,3 +42,19 @@ patches:
           global:
             azureWorkloadIdentity:
               enabled: true
+          controller:
+            image: ghcr.io/radius-project/controller@sha256:09c740670836f4f534656627f2c4996fb27200907de04d7aa1eb7df400b03de1
+          de:
+            image: ghcr.io/radius-project/deployment-engine@sha256:e8802a734c9e8488a5ebca49772f1cc2bc84e4553153fc85bd19fa3048b0cecb
+          ucp:
+            image: ghcr.io/radius-project/ucpd@sha256:8b714a97c36ea482d30994d3a68787bf003c4ed91b25a5e40423002bc1e6cadc
+          dynamicrp:
+            image: ghcr.io/radius-project/dynamic-rp@sha256:1ebb4efbe9c485abe17248461c0513dfa28c41691802e6e3b4746bab412bd940
+          rp:
+            image: ghcr.io/radius-project/applications-rp@sha256:2ff781dc67c0f99349219425bdff15a318ed6cffaa01179adf1ada12d6d641cb
+          dashboard:
+            image: ghcr.io/radius-project/dashboard@sha256:8583979c311b2f47f55c872e80c40101d2fc3a9e8544507696a44a9d34723966
+          bicep:
+            image: ghcr.io/radius-project/bicep@sha256:9013fd5f9c5f166604e3314e8850d4eff6d8600fb957cc04124fd6f43b329cc5
+          preupgrade:
+            image: ghcr.io/radius-project/pre-upgrade@sha256:0abadd2b2edb1050c50cc2207cc510fd8cf7f69cc6558e2508062ba7756e10ce
