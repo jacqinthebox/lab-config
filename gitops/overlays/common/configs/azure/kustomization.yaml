@@ -1,9 +1,6 @@
-# Layer 3 on Azure: provider configs. Needs the CRDs the providers from
-# layer 2 install.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
-resources:
-  - ../../../../base/configs/crossplane/azure
+resources: []
 labels:
   - pairs:
       platform.demo/cluster: ${CLUSTER_NAME}

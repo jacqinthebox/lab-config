@@ -1,8 +1,0 @@
-# Placeholder for a second cloud next to Azure. Replace the package with the
-# Crossplane provider of the chosen cloud.
-apiVersion: pkg.crossplane.io/v1
-kind: Provider
-metadata:
-  name: provider-example-cloud
-spec:
-  package: xpkg.example.com/example-cloud/provider-example-cloud:v0.0.0

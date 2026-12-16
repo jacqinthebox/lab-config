@@ -1,0 +1,8 @@
+apiVersion: pkg.crossplane.io/v1
+kind: Provider
+metadata:
+  name: provider-azure-storage
+spec:
+  package: ghcr.io/crossplane-contrib/provider-azure-storage:v3.0.0
+  runtimeConfigRef:
+    name: provider-azure

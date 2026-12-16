@@ -8,6 +8,11 @@ tags                   = { purpose = "lab" }
 
 allowed_ip_ranges = ["81.207.207.150/32"]
 
+# Application VNets, empty, peered with the lab VNet (10.100.0.0/16).
+workload_vnets = {
+  app = "10.101.0.0/16"
+}
+
 gitops = {
   repository_url = "https://github.com/jacqinthebox/lab-config.git"
   path           = "./gitops/overlays"
@@ -22,7 +27,7 @@ gitops = {
 workload_identity_bindings = {
   crossplane = {
     namespace            = "crossplane-system"
-    service_account      = "provider-azure-storage"
+    service_account      = "provider-azure"
     flux_substitution    = "CROSSPLANE_CLIENT_ID"
     resource_group_roles = ["Storage Account Contributor"]
   }

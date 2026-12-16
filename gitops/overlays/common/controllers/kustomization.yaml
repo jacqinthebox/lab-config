@@ -3,9 +3,7 @@
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
-  # Disabled so the crossplane-no-usages webhook no longer blocks az aks stop.
-  # Re-enable to bring Crossplane back.
-  - ../../../base/controllers/crossplane
+  #  - ../../../base/controllers/crossplane
   - ../../../base/controllers/radius
   - ../../../base/controllers/dapr
   - ../../../base/controllers/external-secrets

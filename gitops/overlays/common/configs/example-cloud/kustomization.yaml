@@ -1,8 +1,0 @@
-# DRAFT. Layer 3 on the example cloud: example cloud credentials for Crossplane.
-apiVersion: kustomize.config.k8s.io/v1beta1
-kind: Kustomization
-resources:
-  - ../../../../base/configs/crossplane/example-cloud
-labels:
-  - pairs:
-      platform.demo/cluster: ${CLUSTER_NAME}
