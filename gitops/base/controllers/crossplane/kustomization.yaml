@@ -27,3 +27,8 @@ patches:
       - op: replace
         path: /spec/chart/spec/sourceRef/name
         value: crossplane-stable
+      - op: add
+        path: /spec/values/webhooks
+        value:
+          usage:
+            failurePolicy: Ignore
